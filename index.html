@@ -1,0 +1,1995 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#b9e5fa">
+  <title>Snow Rider 3D</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #12324b;
+      background: #dff3fc;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100svh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background:
+        radial-gradient(ellipse at 50% 100%, #ffffff 0, #e8f7fd 38%, transparent 72%),
+        linear-gradient(145deg, #c8effc, #e8f6ff 55%, #f8fcff);
+    }
+
+    .game {
+      position: relative;
+      width: min(1120px, 100%);
+      height: min(740px, calc(100svh - 40px));
+      min-height: 440px;
+      overflow: hidden;
+      isolation: isolate;
+      border: 5px solid rgba(255, 255, 255, .88);
+      border-radius: 28px;
+      background: #bee8fa;
+      box-shadow: 0 28px 80px rgba(58, 112, 145, .2), 0 4px 14px rgba(53, 105, 137, .1);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .topbar {
+      position: absolute;
+      z-index: 2;
+      top: 20px;
+      right: 22px;
+      left: 22px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .brand {
+      color: #17425b;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: .16em;
+      text-shadow: 0 1px 0 white;
+      text-transform: uppercase;
+    }
+
+    .brand span {
+      display: block;
+      margin-top: 4px;
+      color: #63899c;
+      font-size: 10px;
+      font-weight: 750;
+      letter-spacing: .2em;
+    }
+
+    .score {
+      min-width: 112px;
+      padding: 10px 16px 9px;
+      border: 1px solid rgba(255, 255, 255, .85);
+      border-radius: 15px;
+      background: rgba(255, 255, 255, .82);
+      box-shadow: 0 5px 16px rgba(59, 110, 139, .1);
+      text-align: center;
+      backdrop-filter: blur(8px);
+    }
+
+    .score-label {
+      display: block;
+      color: #7392a2;
+      font-size: 9px;
+      font-weight: 850;
+      letter-spacing: .17em;
+    }
+
+    .score-value {
+      display: block;
+      margin-top: 1px;
+      color: #17425b;
+      font-size: 27px;
+      font-weight: 900;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .snowball-cooldown {
+      position: absolute;
+      z-index: 2;
+      top: 88px;
+      right: 22px;
+      padding: 8px 11px;
+      border: 1px solid rgba(255, 255, 255, .85);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .82);
+      box-shadow: 0 5px 16px rgba(59, 110, 139, .1);
+      color: #527589;
+      font-size: 10px;
+      font-weight: 850;
+      letter-spacing: .06em;
+      font-variant-numeric: tabular-nums;
+      backdrop-filter: blur(8px);
+    }
+
+    .snowball-cooldown[data-ready="true"] { color: #1689a8; }
+
+    .fullscreen-button {
+      min-height: 42px;
+      border: 1px solid rgba(255, 255, 255, .9);
+      border-radius: 13px;
+      background: rgba(255, 255, 255, .86);
+      box-shadow: 0 5px 16px rgba(59, 110, 139, .12);
+      color: #17425b;
+      cursor: pointer;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 850;
+      letter-spacing: .04em;
+      backdrop-filter: blur(8px);
+    }
+
+    .fullscreen-button {
+      position: absolute;
+      z-index: 4;
+      right: 18px;
+      bottom: 18px;
+      padding: 0 12px;
+      white-space: nowrap;
+    }
+
+    .fullscreen-button:focus-visible {
+      outline: 3px solid #17425b;
+      outline-offset: 3px;
+    }
+
+    .snowball-projectile {
+      position: absolute;
+      z-index: 2;
+      width: 22px;
+      height: 22px;
+      border: 2px solid rgba(255, 255, 255, .95);
+      border-radius: 50%;
+      background: radial-gradient(circle at 34% 28%, #fff 0 22%, #dff6ff 56%, #8ecde5 100%);
+      box-shadow: 0 3px 10px rgba(31, 99, 130, .35);
+      pointer-events: none;
+    }
+
+    .snowball-projectile[hidden] { display: none; }
+
+    .game-status {
+      position: absolute;
+      z-index: 5;
+      top: 76px;
+      left: 50%;
+      max-width: calc(100% - 32px);
+      padding: 9px 13px;
+      transform: translateX(-50%);
+      border-radius: 10px;
+      background: rgba(23, 66, 91, .92);
+      color: white;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .game-status[hidden] { display: none; }
+
+    .game:fullscreen {
+      width: 100vw;
+      height: 100vh;
+      max-width: none;
+      min-height: 0;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    .hint {
+      position: absolute;
+      z-index: 1;
+      bottom: 18px;
+      left: 50%;
+      padding: 8px 13px;
+      transform: translateX(-50%);
+      border: 1px solid rgba(255, 255, 255, .74);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .64);
+      color: #52778b;
+      font-size: 11px;
+      font-weight: 750;
+      letter-spacing: .02em;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .overlay {
+      position: absolute;
+      z-index: 3;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: linear-gradient(180deg, rgba(225, 246, 255, .12), rgba(32, 75, 99, .2));
+    }
+
+    .overlay[hidden] { display: none; }
+
+    .card {
+      width: min(720px, 100%);
+      padding: 30px 32px 28px;
+      border: 1px solid rgba(255, 255, 255, .94);
+      border-radius: 25px;
+      background: rgba(255, 255, 255, .91);
+      box-shadow: 0 20px 60px rgba(36, 82, 107, .2);
+      text-align: center;
+      backdrop-filter: blur(14px);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      background: #e7f6fc;
+      color: #39738e;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+
+    .badge::before {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #45b7d6;
+      content: "";
+    }
+
+    h1 {
+      margin: 15px 0 8px;
+      color: #183e55;
+      font-size: clamp(29px, 6vw, 39px);
+      font-weight: 950;
+      letter-spacing: -.055em;
+      line-height: 1;
+    }
+
+    .description {
+      max-width: 290px;
+      margin: 0 auto;
+      color: #698596;
+      font-size: 14px;
+      line-height: 1.65;
+    }
+
+    .instructions {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin: 20px 0;
+    }
+
+    .graphics-setting {
+      margin: -5px 0 16px;
+    }
+
+    .graphics-label {
+      display: block;
+      margin-bottom: 8px;
+      color: #7392a2;
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: .15em;
+      text-transform: uppercase;
+    }
+
+    .graphics-options {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .difficulty-options {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .anti-lag-options {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    [aria-labelledby="anti-lag-label"] {
+      text-align: center;
+    }
+
+    .anti-lag-options .graphics-button {
+      width: min(120px, 42%);
+      text-align: center;
+    }
+
+    .upscaling-options {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .upscaling-options .graphics-button {
+      display: flex;
+      flex: 0 1 86px;
+      min-height: 42px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 2px 0;
+      font-size: 8px;
+      letter-spacing: 0;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .upscaling-note {
+      margin: 7px 0 0;
+      color: #7392a2;
+      font-size: 9px;
+      line-height: 1.4;
+    }
+
+    .sled-options {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .sled-button:disabled {
+      cursor: not-allowed;
+      opacity: .58;
+    }
+
+    .sled-balance {
+      margin: 7px 0 0;
+      color: #527589;
+      font-size: 10px;
+      font-weight: 850;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sled-purchase {
+      width: 100%;
+      min-height: 36px;
+      margin-top: 7px;
+      border: 1px solid #d8e8ef;
+      border-radius: 9px;
+      background: #f7fbfd;
+      color: #527589;
+      cursor: pointer;
+      font: inherit;
+      font-size: 10px;
+      font-weight: 850;
+    }
+
+    .sled-purchase:disabled {
+      cursor: not-allowed;
+      opacity: .58;
+    }
+
+    .graphics-button {
+      min-width: 0;
+      min-height: 36px;
+      padding: 0 2px;
+      border: 1px solid #d8e8ef;
+      border-radius: 9px;
+      background: #f7fbfd;
+      color: #527589;
+      cursor: pointer;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 850;
+    }
+
+    .graphics-button[aria-pressed="true"] {
+      border-color: #57b8d2;
+      background: #daf2f9;
+      color: #176d8a;
+      box-shadow: inset 0 0 0 1px rgba(87, 184, 210, .22);
+    }
+
+    .graphics-button:focus-visible {
+      outline: 3px solid #17425b;
+      outline-offset: 2px;
+    }
+
+    .key {
+      min-width: 43px;
+      padding: 8px 10px;
+      border: 1px solid #e1edf2;
+      border-bottom-width: 3px;
+      border-radius: 10px;
+      background: #f7fbfd;
+      color: #527589;
+      font-size: 11px;
+      font-weight: 850;
+    }
+
+    .start-button {
+      width: 100%;
+      padding: 14px 18px;
+      border: 0;
+      border-radius: 13px;
+      background: linear-gradient(135deg, #1689b4, #27afd0);
+      box-shadow: 0 7px 16px rgba(28, 148, 183, .24);
+      color: white;
+      cursor: pointer;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 900;
+      transition: transform .15s ease, box-shadow .15s ease;
+    }
+
+    .start-button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(28, 148, 183, .3);
+    }
+
+    .start-button:active { transform: translateY(0); }
+    .start-button:focus-visible { outline: 3px solid #17425b; outline-offset: 3px; }
+
+    .final-score {
+      display: none;
+      margin: 16px 0 0;
+      color: #7392a2;
+      font-size: 12px;
+      font-weight: 750;
+    }
+
+    .final-score strong {
+      color: #17425b;
+      font-size: 18px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .touch-controls {
+      position: absolute;
+      z-index: 2;
+      right: 16px;
+      bottom: 65px;
+      left: 16px;
+      display: none;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .touch-button {
+      width: 58px;
+      height: 58px;
+      border: 1px solid rgba(255, 255, 255, .85);
+      border-radius: 19px;
+      background: rgba(255, 255, 255, .74);
+      box-shadow: 0 4px 14px rgba(59, 110, 139, .12);
+      color: #39738e;
+      font-size: 23px;
+      font-weight: 800;
+      touch-action: none;
+      pointer-events: auto;
+      user-select: none;
+    }
+
+    .touch-button:active { background: white; }
+
+    @media (pointer: coarse), (max-width: 700px) {
+      .touch-controls { display: flex; }
+      .hint { bottom: 15px; }
+    }
+
+    @media (max-width: 520px) {
+      body { padding: 8px; }
+      .game {
+        height: calc(100svh - 16px);
+        min-height: 420px;
+        border-width: 3px;
+        border-radius: 20px;
+      }
+      .topbar { top: 15px; right: 14px; left: 14px; }
+      .brand { font-size: 11px; }
+      .brand span { font-size: 9px; }
+      .score { min-width: 91px; padding: 8px 12px; }
+      .score-value { font-size: 24px; }
+      .snowball-cooldown { top: 72px; right: 14px; }
+      .fullscreen-button {
+        width: 42px;
+        padding: 0;
+        font-size: 0;
+      }
+      .fullscreen-button::before {
+        content: "⛶";
+        font-size: 19px;
+      }
+      .card { padding: 25px 22px 23px; }
+      .graphics-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .hint { bottom: 15px; font-size: 10px; }
+    }
+
+    @media (max-height: 680px) {
+      .overlay {
+        overflow-y: auto;
+        place-items: start center;
+        padding: 12px;
+      }
+      .card { padding-top: 20px; padding-bottom: 20px; }
+      .instructions { margin: 12px 0; }
+      .graphics-setting { margin-bottom: 10px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="game" aria-label="Snow Rider 3D game">
+    <canvas id="game-canvas" aria-label="First-person sled ride through a snowy forest"></canvas>
+
+    <header class="topbar">
+      <div class="brand">Snow Rider <span>Alpine run</span></div>
+      <div class="score" aria-live="polite">
+        <span class="score-label">SCORE</span>
+        <span class="score-value" id="score">0</span>
+      </div>
+    </header>
+
+    <button class="fullscreen-button" id="fullscreen-button" type="button" aria-label="Enter fullscreen">FULL SCREEN</button>
+    <div class="snowball-cooldown" id="snowball-cooldown" role="timer" aria-label="Snowball cooldown, seconds remaining">SNOWBALL: 0s</div>
+    <div class="snowball-projectile" id="snowball-projectile" aria-hidden="true" hidden></div>
+    <div class="game-status" id="game-status" role="status" aria-live="polite" hidden></div>
+    <div class="hint">MOUSE 1: THROW SNOWBALL (20s) · STEER · JUMP</div>
+
+    <div class="touch-controls" aria-label="Steering and jump controls">
+      <button class="touch-button" type="button" data-steer="-1" aria-label="Steer left">←</button>
+      <button class="touch-button" type="button" id="jump-button" aria-label="Jump">↑</button>
+      <button class="touch-button" type="button" data-steer="1" aria-label="Steer right">→</button>
+    </div>
+
+    <section class="overlay" id="overlay" aria-labelledby="overlay-title">
+      <div class="card">
+        <span class="badge" id="badge">Fresh powder awaits</span>
+        <h1 id="overlay-title">Snow Rider 3D</h1>
+        <p class="description" id="description">Weave through the winter forest and leap over big boulders. How long can you stay upright?</p>
+        <div class="instructions" aria-label="Use arrow keys or A and D to steer, W or Space to jump">
+          <span class="key">← &nbsp; A</span>
+          <span class="key">STEER</span>
+          <span class="key">D &nbsp; →</span>
+          <span class="key">W / SPACE &nbsp; JUMP</span>
+        </div>
+        <div class="graphics-setting" role="group" aria-labelledby="graphics-label">
+          <span class="graphics-label" id="graphics-label">Graphics</span>
+          <div class="graphics-options">
+            <button class="graphics-button" type="button" data-graphics="low" aria-pressed="false">LOW</button>
+            <button class="graphics-button" type="button" data-graphics="medium" aria-pressed="true">MEDIUM</button>
+            <button class="graphics-button" type="button" data-graphics="high" aria-pressed="false">HIGH</button>
+            <button class="graphics-button" type="button" data-graphics="super" aria-pressed="false">SUPER</button>
+            <button class="graphics-button" type="button" data-graphics="ultra" aria-pressed="false">ULTRA</button>
+            <button class="graphics-button" type="button" data-graphics="mythic" aria-pressed="false">MYTHIC</button>
+          </div>
+          <p class="upscaling-note">Mythic targets 1440p with procedural snow detail and 9-sample soft shadows; it is not full path tracing or a texture pack.</p>
+        </div>
+        <div class="graphics-setting difficulty-setting" role="group" aria-labelledby="difficulty-label">
+          <span class="graphics-label" id="difficulty-label">Difficulty</span>
+          <div class="difficulty-options">
+            <button class="graphics-button" type="button" data-difficulty="low" aria-pressed="false">LOW</button>
+            <button class="graphics-button" type="button" data-difficulty="medium" aria-pressed="true">MEDIUM</button>
+            <button class="graphics-button" type="button" data-difficulty="hard" aria-pressed="false">HARD</button>
+            <button class="graphics-button" type="button" data-difficulty="hell" aria-pressed="false">H#LL</button>
+          </div>
+        </div>
+        <div class="graphics-setting" role="group" aria-labelledby="upscaling-label">
+          <span class="graphics-label" id="upscaling-label">Upscaling</span>
+          <div class="upscaling-options">
+            <button class="graphics-button" type="button" data-upscaling="ultra-performance" aria-label="Ultra Performance, 45% render scale" title="Ultra Performance · 45%" aria-pressed="false"><span>ULTRA</span><span>PERF</span><span>45%</span></button>
+            <button class="graphics-button" type="button" data-upscaling="performance" aria-label="Performance, 60% render scale" title="Performance · 60%" aria-pressed="false"><span>PERF</span><span>60%</span></button>
+            <button class="graphics-button" type="button" data-upscaling="mixed" aria-label="Mixed, 75% render scale" title="Mixed · 75%" aria-pressed="true"><span>MIXED</span><span>75%</span></button>
+            <button class="graphics-button" type="button" data-upscaling="quality" aria-label="Quality, 90% render scale" title="Quality · 90%" aria-pressed="false"><span>QUALITY</span><span>90%</span></button>
+            <button class="graphics-button" type="button" data-upscaling="off" aria-label="Upscaling off, 100% render scale" title="Off · 100%" aria-pressed="false"><span>OFF</span><span>100%</span></button>
+            <button class="graphics-button" type="button" data-upscaling="overdrive" aria-label="Overdrive, 120% render scale" title="Overdrive · 120%" aria-pressed="false"><span>OVER</span><span>DRIVE</span><span>120%</span></button>
+            <button class="graphics-button" type="button" data-upscaling="2x-native" aria-label="2X Native, 200% render scale" title="2X Native · 200%" aria-pressed="false"><span>2X</span><span>NATIVE</span><span>200%</span></button>
+          </div>
+          <p class="upscaling-note">45%, 60%, 75%, 90%, 100%, 120%, or 200% render scale; browser-scaled, not Intel XeSS, FSR, or DLSS.</p>
+        </div>
+        <div class="graphics-setting" role="group" aria-labelledby="anti-lag-label">
+          <span class="graphics-label" id="anti-lag-label">Anti-Lag</span>
+          <div class="anti-lag-options">
+            <button class="graphics-button" type="button" data-anti-lag="off" aria-pressed="true">OFF</button>
+            <button class="graphics-button" type="button" data-anti-lag="on" aria-pressed="false">ON</button>
+          </div>
+          <p class="upscaling-note">ON applies steering immediately and flushes WebGL commands each frame; this may reduce queued delay, but can affect performance.</p>
+        </div>
+        <div class="graphics-setting" role="group" aria-labelledby="sled-label">
+          <span class="graphics-label" id="sled-label">Sleds</span>
+          <div class="sled-options">
+            <button class="graphics-button sled-button" type="button" data-sled="classic" aria-pressed="true">CLASSIC</button>
+            <button class="graphics-button sled-button" type="button" data-sled="santa" aria-label="Santa sleigh, costs 15 score" aria-pressed="false" disabled>SANTA SLEIGH</button>
+          </div>
+          <p class="sled-balance" id="sled-balance" aria-live="polite">SCORE BANK: 0</p>
+          <button class="sled-purchase" type="button" id="sled-purchase">UNLOCK SANTA SLEIGH · 15 SCORE</button>
+        </div>
+        <button class="start-button" id="start-button" type="button">START RIDING</button>
+        <p class="final-score" id="final-score">Run score: <strong id="final-score-value">0</strong></p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById("game-canvas");
+      const gl = canvas.getContext("webgl", {
+        alpha: false,
+        antialias: false,
+        depth: true,
+        powerPreference: "low-power",
+        preserveDrawingBuffer: false,
+      });
+      const game = document.querySelector(".game");
+      const overlay = document.getElementById("overlay");
+      const title = document.getElementById("overlay-title");
+      const badge = document.getElementById("badge");
+      const description = document.getElementById("description");
+      const startButton = document.getElementById("start-button");
+      const scoreDisplay = document.getElementById("score");
+      const finalScore = document.getElementById("final-score");
+      const finalScoreValue = document.getElementById("final-score-value");
+      const sledBalance = document.getElementById("sled-balance");
+      const santaPurchaseButton = document.getElementById("sled-purchase");
+      const fullscreenButton = document.getElementById("fullscreen-button");
+      const snowballCooldownDisplay = document.getElementById("snowball-cooldown");
+      const snowballProjectile = document.getElementById("snowball-projectile");
+      const gameStatus = document.getElementById("game-status");
+      const graphicsButtons = document.querySelectorAll("[data-graphics]");
+      const difficultyButtons = document.querySelectorAll("[data-difficulty]");
+      const upscalingButtons = document.querySelectorAll("[data-upscaling]");
+      const antiLagButtons = document.querySelectorAll("[data-anti-lag]");
+      const sledButtons = document.querySelectorAll("[data-sled]");
+
+      const obstacles = [];
+      const keys = new Set();
+      let activeSnowball = null;
+      let snowballCooldownUntil = 0;
+      let snowballCooldownTimer = null;
+      const graphicsLevels = {
+        low: { dpr: .75, snowflakes: 24, roadsideTrees: 8 },
+        medium: { dpr: 1, snowflakes: 48, roadsideTrees: 16 },
+        high: { dpr: 1.5, snowflakes: 96, roadsideTrees: 24, snowballFromSled: true },
+        ultra: { dpr: 2, snowflakes: 192, roadsideTrees: 24, raySamples: 5, snowballFromSled: true },
+        super: { dpr: 2, snowflakes: 144, roadsideTrees: 24, raySamples: 1, snowballFromSled: true },
+        mythic: { renderHeight: 1440, snowflakes: 240, roadsideTrees: 24, raySamples: 9, snowballFromSled: true },
+      };
+      const difficultyLevels = {
+        low: { obstacleInterval: 1.3, speed: .82 },
+        medium: { obstacleInterval: 1, speed: 1 },
+        hard: { obstacleInterval: .82, speed: 1.12 },
+        hell: { obstacleInterval: .64, speed: 1.28 },
+      };
+      const upscalingLevels = { "ultra-performance": .45, performance: .6, mixed: .75, quality: .9, off: 1, overdrive: 1.2, "2x-native": 2 };
+      let savedGraphics = "medium";
+      let savedDifficulty = "medium";
+      let savedUpscaling = "mixed";
+      let savedAntiLag = "off";
+      let savedScoreBank = 0;
+      let savedSled = "classic";
+      let savedSantaUnlocked = false;
+      try {
+        if (["low", "medium", "high", "ultra", "super", "mythic"].includes(localStorage.getItem("snow-rider-graphics"))) {
+          savedGraphics = localStorage.getItem("snow-rider-graphics");
+        }
+        if (["low", "medium", "hard", "hell"].includes(localStorage.getItem("snow-rider-difficulty"))) {
+          savedDifficulty = localStorage.getItem("snow-rider-difficulty");
+        }
+        if (["ultra-performance", "performance", "mixed", "quality", "off", "overdrive", "2x-native"].includes(localStorage.getItem("snow-rider-upscaling"))) {
+          savedUpscaling = localStorage.getItem("snow-rider-upscaling");
+        }
+        if (["off", "on"].includes(localStorage.getItem("snow-rider-anti-lag"))) {
+          savedAntiLag = localStorage.getItem("snow-rider-anti-lag");
+        }
+        const storedScoreBank = Number(localStorage.getItem("snow-rider-score-bank"));
+        if (Number.isSafeInteger(storedScoreBank) && storedScoreBank >= 0) savedScoreBank = storedScoreBank;
+        savedSantaUnlocked = localStorage.getItem("snow-rider-santa-unlocked") === "true";
+        if (["classic", "santa"].includes(localStorage.getItem("snow-rider-sled"))) {
+          savedSled = localStorage.getItem("snow-rider-sled");
+        }
+      } catch (_) {}
+      if (savedSled === "santa" && !savedSantaUnlocked) savedSled = "classic";
+      const state = {
+        mode: "ready",
+        width: 0,
+        height: 0,
+        dpr: 1,
+        graphics: savedGraphics,
+        difficulty: savedDifficulty,
+        upscaling: savedUpscaling,
+        antiLag: savedAntiLag === "on",
+        scoreBank: savedScoreBank,
+        santaUnlocked: savedSantaUnlocked,
+        sled: savedSled,
+        playerX: 0,
+        steer: 0,
+        cameraLean: 0,
+        jumpHeight: 0,
+        jumpVelocity: 0,
+        elapsed: 0,
+        distance: 0,
+        displayedScore: -1,
+        spawnTimer: 0,
+        lastFrame: 0,
+        hitFlash: 0,
+      };
+
+      if (!gl) {
+        description.textContent = "This game needs WebGL, which is not available in this browser.";
+        startButton.disabled = true;
+        return;
+      }
+      const maxViewportDimensions = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+      const maxRenderbufferSize = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
+
+      const vertexSource = `
+        attribute vec3 a_position;
+        attribute vec3 a_normal;
+        attribute vec3 a_color;
+        uniform mat4 u_viewProjection;
+        uniform mat4 u_model;
+        uniform vec3 u_eye;
+        uniform float u_pointSize;
+        varying vec3 v_color;
+        varying vec3 v_normal;
+        varying vec3 v_worldPosition;
+        varying float v_distance;
+        void main() {
+          vec4 worldPosition = u_model * vec4(a_position, 1.0);
+          gl_Position = u_viewProjection * worldPosition;
+          v_color = a_color;
+          v_normal = normalize(mat3(u_model) * a_normal);
+          v_worldPosition = worldPosition.xyz;
+          v_distance = distance(worldPosition.xyz, u_eye);
+          gl_PointSize = u_pointSize / (1.0 + v_distance * 0.11);
+        }
+      `;
+      const fragmentSource = `
+        precision mediump float;
+        uniform vec3 u_lightDirection;
+        uniform vec3 u_fogColor;
+        uniform float u_pointMode;
+        uniform float u_rayTracedShadows;
+        uniform float u_shadowCount;
+        uniform float u_raySamples;
+        uniform float u_surfaceDetail;
+        uniform vec4 u_shadowSphere0;
+        uniform vec4 u_shadowSphere1;
+        uniform vec4 u_shadowSphere2;
+        uniform vec4 u_shadowSphere3;
+        uniform vec4 u_shadowSphere4;
+        uniform vec4 u_shadowSphere5;
+        uniform vec4 u_shadowSphere6;
+        uniform vec4 u_shadowSphere7;
+        varying vec3 v_color;
+        varying vec3 v_normal;
+        varying vec3 v_worldPosition;
+        varying float v_distance;
+        float raySphereVisibility(vec3 position, vec3 rayDirection, vec4 sphere) {
+          vec3 toSphere = sphere.xyz - position;
+          float alongRay = dot(toSphere, rayDirection);
+          if (alongRay <= 0.0) return 1.0;
+          float perpendicularSquared = dot(toSphere, toSphere) - alongRay * alongRay;
+          float radiusSquared = sphere.w * sphere.w;
+          if (perpendicularSquared >= radiusSquared) return 1.0;
+          float hitDistance = alongRay - sqrt(radiusSquared - perpendicularSquared);
+          if (hitDistance <= 0.08) return 1.0;
+          float perpendicular = sqrt(max(0.0, perpendicularSquared));
+          float penumbra = max(0.08, sphere.w * 0.12 + alongRay * 0.025);
+          return mix(0.46, 1.0, smoothstep(sphere.w - penumbra, sphere.w, perpendicular));
+        }
+        float traceLightRay(vec3 position, vec3 rayDirection) {
+          float visibility = 1.0;
+          if (u_shadowCount > 0.0) visibility = min(visibility, raySphereVisibility(position, rayDirection, u_shadowSphere0));
+          if (u_shadowCount > 1.0) visibility = min(visibility, raySphereVisibility(position, rayDirection, u_shadowSphere1));
+          if (u_shadowCount > 2.0) visibility = min(visibility, raySphereVisibility(position, rayDirection, u_shadowSphere2));
+          if (u_shadowCount > 3.0) visibility = min(visibility, raySphereVisibility(position, rayDirection, u_shadowSphere3));
+          if (u_shadowCount > 4.0) visibility = min(visibility, raySphereVisibility(position, rayDirection, u_shadowSphere4));
+          if (u_shadowCount > 5.0) visibility = min(visibility, raySphereVisibility(position, rayDirection, u_shadowSphere5));
+          if (u_shadowCount > 6.0) visibility = min(visibility, raySphereVisibility(position, rayDirection, u_shadowSphere6));
+          if (u_shadowCount > 7.0) visibility = min(visibility, raySphereVisibility(position, rayDirection, u_shadowSphere7));
+          return visibility;
+        }
+        void main() {
+          if (u_pointMode > 0.5 && length(gl_PointCoord - vec2(0.5)) > 0.5) discard;
+          vec3 normal = normalize(v_normal);
+          vec3 lightDirection = normalize(u_lightDirection);
+          float light = 0.62 + 0.38 * max(dot(normal, lightDirection), 0.0);
+          if (u_rayTracedShadows > 0.5 && u_pointMode < 0.5 && normal.y > 0.8) {
+            vec3 rayOrigin = v_worldPosition + normal * 0.03;
+            float visibility = traceLightRay(rayOrigin, lightDirection);
+            if (u_raySamples > 5.5) {
+              vec3 tangent = normalize(cross(lightDirection, vec3(0.0, 0.0, 1.0)));
+              vec3 bitangent = normalize(cross(lightDirection, tangent));
+              float spread = 0.045;
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection + (tangent + bitangent) * spread));
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection + (-tangent + bitangent) * spread));
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection + (tangent - bitangent) * spread));
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection - (tangent + bitangent) * spread));
+              spread = 0.085;
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection + tangent * spread));
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection - tangent * spread));
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection + bitangent * spread));
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection - bitangent * spread));
+              visibility *= 0.1111111;
+            } else if (u_raySamples > 1.5) {
+              vec3 tangent = normalize(cross(lightDirection, vec3(0.0, 0.0, 1.0)));
+              vec3 bitangent = normalize(cross(lightDirection, tangent));
+              float spread = 0.045;
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection + (tangent + bitangent) * spread));
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection + (-tangent + bitangent) * spread));
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection + (tangent - bitangent) * spread));
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection - (tangent + bitangent) * spread));
+              visibility *= 0.2;
+            }
+            light *= visibility;
+          }
+          float surfaceDetail = 1.0;
+          if (u_surfaceDetail > 0.5 && normal.y > 0.8) {
+            vec2 detailCell = floor(v_worldPosition.xz * 22.0);
+            float grain = fract(sin(dot(detailCell, vec2(127.1, 311.7))) * 43758.5453);
+            surfaceDetail = 0.985 + grain * 0.015;
+          }
+          float fog = smoothstep(48.0, 112.0, v_distance);
+          gl_FragColor = vec4(mix(v_color * light * surfaceDetail, u_fogColor, fog), 1.0);
+        }
+      `;
+
+      function compileShader(type, source) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          const error = gl.getShaderInfoLog(shader);
+          gl.deleteShader(shader);
+          throw new Error(`WebGL shader compilation failed: ${error}`);
+        }
+        return shader;
+      }
+
+      const program = gl.createProgram();
+      gl.attachShader(program, compileShader(gl.VERTEX_SHADER, vertexSource));
+      gl.attachShader(program, compileShader(gl.FRAGMENT_SHADER, fragmentSource));
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        throw new Error(`WebGL program linking failed: ${gl.getProgramInfoLog(program)}`);
+      }
+      gl.useProgram(program);
+
+      const attributes = {
+        position: gl.getAttribLocation(program, "a_position"),
+        normal: gl.getAttribLocation(program, "a_normal"),
+        color: gl.getAttribLocation(program, "a_color"),
+      };
+      const uniforms = {
+        viewProjection: gl.getUniformLocation(program, "u_viewProjection"),
+        model: gl.getUniformLocation(program, "u_model"),
+        eye: gl.getUniformLocation(program, "u_eye"),
+        pointSize: gl.getUniformLocation(program, "u_pointSize"),
+        pointMode: gl.getUniformLocation(program, "u_pointMode"),
+        lightDirection: gl.getUniformLocation(program, "u_lightDirection"),
+        fogColor: gl.getUniformLocation(program, "u_fogColor"),
+        rayTracedShadows: gl.getUniformLocation(program, "u_rayTracedShadows"),
+        shadowCount: gl.getUniformLocation(program, "u_shadowCount"),
+        raySamples: gl.getUniformLocation(program, "u_raySamples"),
+        surfaceDetail: gl.getUniformLocation(program, "u_surfaceDetail"),
+      };
+      const shadowSphereUniforms = Array.from({ length: 8 }, (_, index) =>
+        gl.getUniformLocation(program, `u_shadowSphere${index}`));
+      const stride = 9 * Float32Array.BYTES_PER_ELEMENT;
+      const dynamicCapacity = 180000;
+      const dynamicVertices = new Float32Array(dynamicCapacity);
+      const dynamicBuffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, dynamicBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, dynamicVertices.byteLength, gl.DYNAMIC_DRAW);
+
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      gl.disable(gl.CULL_FACE);
+      gl.clearColor(.72, .87, .94, 1);
+      gl.uniform3f(uniforms.lightDirection, -.45, .8, .35);
+      gl.uniform3f(uniforms.fogColor, .72, .87, .94);
+      gl.uniform1f(uniforms.pointSize, 15);
+      gl.uniform1f(uniforms.pointMode, 0);
+      gl.uniform1f(uniforms.rayTracedShadows, 0);
+      gl.uniform1f(uniforms.shadowCount, 0);
+      gl.uniform1f(uniforms.raySamples, 0);
+      gl.uniform1f(uniforms.surfaceDetail, 0);
+
+      function color(hex) {
+        const value = Number.parseInt(hex.slice(1), 16);
+        return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
+      }
+
+      function addTriangle(data, a, b, c, tint) {
+        const abx = b[0] - a[0];
+        const aby = b[1] - a[1];
+        const abz = b[2] - a[2];
+        const acx = c[0] - a[0];
+        const acy = c[1] - a[1];
+        const acz = c[2] - a[2];
+        let nx = aby * acz - abz * acy;
+        let ny = abz * acx - abx * acz;
+        let nz = abx * acy - aby * acx;
+        const inverseLength = 1 / (Math.hypot(nx, ny, nz) || 1);
+        nx *= inverseLength;
+        ny *= inverseLength;
+        nz *= inverseLength;
+        for (const point of [a, b, c]) data.push(...point, nx, ny, nz, ...tint);
+      }
+
+      function addQuad(data, a, b, c, d, tint) {
+        addTriangle(data, a, b, c, tint);
+        addTriangle(data, a, c, d, tint);
+      }
+
+      function addBox(data, x, y, z, width, height, depth, tint) {
+        const x0 = x - width / 2;
+        const x1 = x + width / 2;
+        const y0 = y - height / 2;
+        const y1 = y + height / 2;
+        const z0 = z - depth / 2;
+        const z1 = z + depth / 2;
+        addQuad(data, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], tint);
+        addQuad(data, [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], tint);
+        addQuad(data, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], tint);
+        addQuad(data, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], tint);
+        addQuad(data, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], tint);
+        addQuad(data, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], tint);
+      }
+
+      function addFrustum(data, x, y, z, lowerRadius, upperRadius, height, tint, sides = 7) {
+        const lower = [];
+        const upper = [];
+        for (let i = 0; i < sides; i += 1) {
+          const angle = i * Math.PI * 2 / sides;
+          const cos = Math.cos(angle);
+          const sin = Math.sin(angle);
+          lower.push([x + cos * lowerRadius, y, z + sin * lowerRadius]);
+          upper.push([x + cos * upperRadius, y + height, z + sin * upperRadius]);
+        }
+        for (let i = 0; i < sides; i += 1) {
+          const next = (i + 1) % sides;
+          addQuad(data, lower[i], lower[next], upper[next], upper[i], tint);
+        }
+      }
+
+      function buildMesh(data, usage = gl.STATIC_DRAW) {
+        const vertices = new Float32Array(data);
+        const buffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, vertices, usage);
+        return { buffer, count: vertices.length / 9, vertices };
+      }
+
+      const treeData = [];
+      addFrustum(treeData, 0, 0, 0, .22, .16, 2.45, color("#73533c"), 6);
+      addFrustum(treeData, 0, .65, 0, 1.18, .05, 2.25, color("#246251"), 7);
+      addFrustum(treeData, 0, 1.55, 0, .91, .03, 1.9, color("#307661"), 7);
+      addFrustum(treeData, 0, 2.3, 0, .62, .02, 1.5, color("#398b72"), 7);
+      addFrustum(treeData, 0, 1.58, 0, .92, .68, .15, color("#f1fbff"), 7);
+      addFrustum(treeData, 0, 2.32, 0, .63, .43, .14, color("#f1fbff"), 7);
+      addFrustum(treeData, 0, 2.92, 0, .4, .23, .12, color("#f1fbff"), 7);
+      const treeMesh = buildMesh(treeData);
+
+      const rockData = [];
+      const rockPoints = [
+        [-.7, 0, -.45], [-.35, .72, -.25], [.4, .62, -.4], [.72, .08, -.2],
+        [.48, 0, .55], [-.4, .12, .58], [-.55, .46, .22],
+      ];
+      const rockTint = color("#8299a5");
+      const rockSnow = color("#edf8fc");
+      const rockFaces = [[0, 1, 6], [1, 2, 6], [2, 3, 6], [3, 4, 6], [4, 5, 6], [5, 0, 6], [0, 5, 4], [0, 4, 3], [0, 3, 2], [0, 2, 1]];
+      for (let i = 0; i < rockFaces.length; i += 1) {
+        const face = rockFaces[i];
+        addTriangle(rockData, rockPoints[face[0]], rockPoints[face[1]], rockPoints[face[2]], i < 3 ? rockSnow : rockTint);
+      }
+      const rockMesh = buildMesh(rockData);
+
+      const sledData = [];
+      const sledTop = [[0, .42, -1.35], [-.62, .24, .65], [.62, .24, .65]];
+      addTriangle(sledData, sledTop[0], sledTop[1], sledTop[2], color("#ed704d"));
+      addBox(sledData, 0, .38, .68, 1.38, .14, .12, color("#8f3a34"));
+      addTriangle(sledData, [0, .42, -1.35], [0, .05, .72], [-.62, .24, .65], color("#b6493d"));
+      addTriangle(sledData, [0, .42, -1.35], [.62, .24, .65], [0, .05, .72], color("#c45140"));
+      addTriangle(sledData, [-.62, .24, .65], [0, .05, .72], [.62, .24, .65], color("#a63d38"));
+      addBox(sledData, -.5, .04, .35, .07, .08, 1.35, color("#f3c7a8"));
+      addBox(sledData, .5, .04, .35, .07, .08, 1.35, color("#f3c7a8"));
+      const sledMesh = buildMesh(sledData);
+
+      const santaSledData = [];
+      const santaRed = color("#c62832");
+      const santaDarkRed = color("#841f2b");
+      const santaGold = color("#f3c75f");
+      const presentGreen = color("#237650");
+      const presentRed = color("#d94846");
+      addTriangle(santaSledData, sledTop[0], sledTop[1], sledTop[2], santaRed);
+      addBox(santaSledData, 0, .38, .68, 1.38, .14, .12, santaDarkRed);
+      addTriangle(santaSledData, [0, .42, -1.35], [0, .05, .72], [-.62, .24, .65], santaDarkRed);
+      addTriangle(santaSledData, [0, .42, -1.35], [.62, .24, .65], [0, .05, .72], santaRed);
+      addTriangle(santaSledData, [-.62, .24, .65], [0, .05, .72], [.62, .24, .65], santaDarkRed);
+      addBox(santaSledData, -.5, .04, .35, .09, .09, 1.35, santaGold);
+      addBox(santaSledData, .5, .04, .35, .09, .09, 1.35, santaGold);
+      addBox(santaSledData, 0, .3, -1.03, .14, .38, .12, santaGold);
+      addBox(santaSledData, 0, .48, -1.2, .14, .1, .34, santaGold);
+      addBox(santaSledData, 0, .51, .28, .54, .38, .52, presentGreen);
+      addBox(santaSledData, 0, .71, .28, .12, .025, .54, santaGold);
+      addBox(santaSledData, 0, .71, .28, .56, .025, .12, santaGold);
+      addBox(santaSledData, 0, .705, .28, .07, .035, .07, presentRed);
+      const santaSledMesh = buildMesh(santaSledData);
+
+      const worldData = [];
+      addQuad(worldData, [-140, -.42, 28], [140, -.42, 28], [140, -.42, -150], [-140, -.42, -150], color("#dcecf2"));
+      addQuad(worldData, [-15, -.39, 28], [15, -.39, 28], [15, -.39, -150], [-15, -.39, -150], color("#f5fbfd"));
+      addQuad(worldData, [-5.7, -.385, 28], [-5.5, -.385, 28], [-5.5, -.385, -150], [-5.7, -.385, -150], color("#c7e4ee"));
+      addQuad(worldData, [5.5, -.385, 28], [5.7, -.385, 28], [5.7, -.385, -150], [5.5, -.385, -150], color("#c7e4ee"));
+      const mountainTints = ["#b5d8e8", "#c5e1ed", "#a9d0e2", "#d0e6ef"];
+      for (let i = 0; i < 13; i += 1) {
+        const x0 = -105 + i * 17;
+        const x1 = x0 + 17;
+        const peakX = x0 + 5 + (i * 7 % 10);
+        const peakY = 9 + (i * 13 % 15);
+        const baseY = -7;
+        const z = -98 - i % 3 * 4;
+        addTriangle(worldData, [x0, baseY, z], [peakX, peakY, z], [x1, baseY, z], color(mountainTints[i % mountainTints.length]));
+        addTriangle(worldData, [peakX - 2.2, peakY - 3.8, z - .02], [peakX, peakY, z - .02], [peakX + 2.5, peakY - 4.1, z - .02], color("#f4fbfe"));
+      }
+      const worldMesh = buildMesh(worldData);
+
+      const roadsideTrees = [];
+      for (let i = 0; i < 12; i += 1) {
+        const z = -5 - i * 7;
+        roadsideTrees.push({ x: -8.2 - (i % 3) * .75, z, scale: .8 + (i % 4) * .13, yaw: (i % 2) * .25 });
+        roadsideTrees.push({ x: 8.2 + (i % 3) * .75, z: z - 3.5, scale: .85 + (i % 5) * .1, yaw: -(i % 2) * .25 });
+      }
+
+      function updateRayTracedShadows(playerWorldX) {
+        const candidates = [];
+        for (const tree of roadsideTrees) {
+          const z = wrapTrackPosition(tree.z + state.distance) - 84;
+          candidates.push({
+            x: tree.x,
+            y: -.39 + tree.scale * 1.65,
+            z,
+            radius: tree.scale * 1.85,
+            distance: (tree.x - playerWorldX) ** 2 + (z - 7.8) ** 2,
+          });
+        }
+        for (const obstacle of obstacles) {
+          if (obstacle.z <= 0 || obstacle.z >= 1.2) continue;
+          const x = obstacle.x * 6.2;
+          const z = -58 + obstacle.z * 70;
+          const scale = obstacle.type === "tree" ? 1.02 : 1.9 + (obstacle.size - 12) * .045;
+          candidates.push({
+            x,
+            y: obstacle.type === "tree" ? -.39 + scale * 1.65 : -.39 + scale * .3,
+            z,
+            radius: obstacle.type === "tree" ? scale * 1.85 : scale * .65,
+            distance: (x - playerWorldX) ** 2 + (z - 7.8) ** 2,
+          });
+        }
+        candidates.sort((a, b) => a.distance - b.distance);
+        const count = Math.min(shadowSphereUniforms.length, candidates.length);
+        gl.uniform1f(uniforms.shadowCount, count);
+        for (let i = 0; i < shadowSphereUniforms.length; i += 1) {
+          const sphere = candidates[i];
+          gl.uniform4f(shadowSphereUniforms[i], sphere?.x || 0, sphere?.y || 0, sphere?.z || 0, sphere?.radius || 0);
+        }
+      }
+
+      const snowflakes = Array.from({ length: 240 }, () => ({
+        x: (Math.random() - .5) * 28,
+        y: .8 + Math.random() * 8,
+        z: -72 + Math.random() * 80,
+        fall: .8 + Math.random() * 2.2,
+        drift: (Math.random() - .5) * .9,
+      }));
+      const snowflakeVertices = new Float32Array(snowflakes.length * 9);
+      for (let i = 0; i < snowflakes.length; i += 1) {
+        const offset = i * 9;
+        snowflakeVertices[offset + 4] = 1;
+        snowflakeVertices[offset + 6] = .94;
+        snowflakeVertices[offset + 7] = .98;
+        snowflakeVertices[offset + 8] = 1;
+      }
+      const snowflakeBuffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, snowflakeBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, snowflakeVertices.byteLength, gl.DYNAMIC_DRAW);
+
+      function perspectiveMatrix(fieldOfView, aspect, near, far) {
+        const f = 1 / Math.tan(fieldOfView / 2);
+        const range = 1 / (near - far);
+        return new Float32Array([
+          f / aspect, 0, 0, 0,
+          0, f, 0, 0,
+          0, 0, (far + near) * range, -1,
+          0, 0, 2 * far * near * range, 0,
+        ]);
+      }
+
+      function lookAt(eye, target) {
+        let zx = eye[0] - target[0];
+        let zy = eye[1] - target[1];
+        let zz = eye[2] - target[2];
+        let length = Math.hypot(zx, zy, zz);
+        zx /= length;
+        zy /= length;
+        zz /= length;
+        let xx = zz;
+        let xy = 0;
+        let xz = -zx;
+        length = Math.hypot(xx, xy, xz);
+        xx /= length;
+        xz /= length;
+        const yx = zy * xz - zz * xy;
+        const yy = zz * xx - zx * xz;
+        const yz = zx * xy - zy * xx;
+        return new Float32Array([
+          xx, yx, zx, 0,
+          xy, yy, zy, 0,
+          xz, yz, zz, 0,
+          -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+          -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+          -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+          1,
+        ]);
+      }
+
+      function multiplyMatrices(a, b) {
+        const out = new Float32Array(16);
+        for (let column = 0; column < 4; column += 1) {
+          for (let row = 0; row < 4; row += 1) {
+            out[column * 4 + row] = a[row] * b[column * 4]
+              + a[4 + row] * b[column * 4 + 1]
+              + a[8 + row] * b[column * 4 + 2]
+              + a[12 + row] * b[column * 4 + 3];
+          }
+        }
+        return out;
+      }
+
+      function modelMatrix(x, y, z, scale, yaw = 0) {
+        const c = Math.cos(yaw);
+        const s = Math.sin(yaw);
+        return new Float32Array([
+          c * scale, 0, -s * scale, 0,
+          0, scale, 0, 0,
+          s * scale, 0, c * scale, 0,
+          x, y, z, 1,
+        ]);
+      }
+
+      function bindMesh(mesh) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
+        gl.enableVertexAttribArray(attributes.position);
+        gl.enableVertexAttribArray(attributes.normal);
+        gl.enableVertexAttribArray(attributes.color);
+        gl.vertexAttribPointer(attributes.position, 3, gl.FLOAT, false, stride, 0);
+        gl.vertexAttribPointer(attributes.normal, 3, gl.FLOAT, false, stride, 3 * Float32Array.BYTES_PER_ELEMENT);
+        gl.vertexAttribPointer(attributes.color, 3, gl.FLOAT, false, stride, 6 * Float32Array.BYTES_PER_ELEMENT);
+      }
+
+      function drawMesh(mesh, model) {
+        bindMesh(mesh);
+        gl.uniformMatrix4fv(uniforms.model, false, model);
+        gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+      }
+
+      let dynamicLength = 0;
+      function appendTransformed(mesh, x, y, z, scale, yaw) {
+        const source = mesh.vertices;
+        const cos = Math.cos(yaw);
+        const sin = Math.sin(yaw);
+        for (let i = 0; i < source.length; i += 9) {
+          const px = source[i] * scale;
+          const py = source[i + 1] * scale;
+          const pz = source[i + 2] * scale;
+          dynamicVertices[dynamicLength++] = x + px * cos + pz * sin;
+          dynamicVertices[dynamicLength++] = y + py;
+          dynamicVertices[dynamicLength++] = z - px * sin + pz * cos;
+          const nx = source[i + 3];
+          const ny = source[i + 4];
+          const nz = source[i + 5];
+          dynamicVertices[dynamicLength++] = nx * cos + nz * sin;
+          dynamicVertices[dynamicLength++] = ny;
+          dynamicVertices[dynamicLength++] = -nx * sin + nz * cos;
+          dynamicVertices[dynamicLength++] = source[i + 6];
+          dynamicVertices[dynamicLength++] = source[i + 7];
+          dynamicVertices[dynamicLength++] = source[i + 8];
+        }
+      }
+
+      function wrapTrackPosition(position) {
+        return ((position % 84) + 84) % 84;
+      }
+
+      function currentViewProjection() {
+        const playerWorldX = state.playerX * 6.2;
+        const eye = [
+          playerWorldX + state.cameraLean * .12,
+          1.75 + state.jumpHeight * .38,
+          7.8,
+        ];
+        const target = [playerWorldX + state.cameraLean * .55, -.12, -28];
+        return multiplyMatrices(
+          perspectiveMatrix(Math.PI / 3.1, canvas.width / canvas.height, .1, 150),
+          lookAt(eye, target),
+        );
+      }
+
+      function projectWorldPoint(x, y, z) {
+        const matrix = currentViewProjection();
+        const clipX = matrix[0] * x + matrix[4] * y + matrix[8] * z + matrix[12];
+        const clipY = matrix[1] * x + matrix[5] * y + matrix[9] * z + matrix[13];
+        const clipW = matrix[3] * x + matrix[7] * y + matrix[11] * z + matrix[15];
+        if (clipW <= 0) return { x: state.width * .5, y: state.height * .5 };
+        return {
+          x: (clipX / clipW * .5 + .5) * state.width,
+          y: (1 - (clipY / clipW * .5 + .5)) * state.height,
+        };
+      }
+
+      function resize() {
+        const bounds = game.getBoundingClientRect();
+        state.width = bounds.width;
+        state.height = bounds.height;
+        if (!state.width || !state.height) return;
+        const graphicsLevel = graphicsLevels[state.graphics];
+        const baseDpr = graphicsLevel.renderHeight
+          ? graphicsLevel.renderHeight / state.height
+          : graphicsLevel.dpr;
+        const requestedDpr = baseDpr * upscalingLevels[state.upscaling];
+        const maxRenderDimension = Math.min(maxRenderbufferSize, ...maxViewportDimensions);
+        state.dpr = Math.min(
+          requestedDpr,
+          maxRenderDimension / state.width,
+          maxRenderDimension / state.height,
+        );
+        canvas.width = Math.round(state.width * state.dpr);
+        canvas.height = Math.round(state.height * state.dpr);
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        drawScene(0);
+      }
+
+      function updateFullscreenButton() {
+        const isFullscreen = document.fullscreenElement === game;
+        fullscreenButton.textContent = isFullscreen ? "EXIT FULL SCREEN" : "FULL SCREEN";
+        fullscreenButton.setAttribute("aria-label", isFullscreen ? "Exit fullscreen" : "Enter fullscreen");
+      }
+
+      async function toggleFullscreen() {
+        try {
+          if (document.fullscreenElement === game) {
+            await document.exitFullscreen();
+          } else if (typeof game.requestFullscreen === "function") {
+            await game.requestFullscreen();
+          } else {
+            throw new Error("Fullscreen is not supported by this browser.");
+          }
+          gameStatus.hidden = true;
+        } catch (error) {
+          gameStatus.textContent = `Could not change fullscreen mode: ${error.message}`;
+          gameStatus.hidden = false;
+        }
+      }
+
+      function fireSnowball() {
+        if (state.mode !== "running" || performance.now() < snowballCooldownUntil) return;
+        const ahead = obstacles.filter((obstacle) => obstacle.z > 0 && obstacle.z < .87);
+        const target = ahead
+          .filter((obstacle) => Math.abs(obstacle.x - state.playerX) < .31)
+          .sort((a, b) => b.z - a.z)[0]
+          || ahead.sort((a, b) => Math.abs(a.x - state.playerX) - Math.abs(b.x - state.playerX) || b.z - a.z)[0]
+          || null;
+        const playerWorldX = state.playerX * 6.2;
+        const sledLaunch = graphicsLevels[state.graphics].snowballFromSled
+          ? projectWorldPoint(playerWorldX, -.34 + state.jumpHeight + .35, 3.85)
+          : { x: state.width * .5, y: state.height * .82 };
+        activeSnowball = { target, start: sledLaunch, elapsed: 0, duration: .42 };
+        snowballProjectile.hidden = false;
+        snowballCooldownUntil = performance.now() + 20000;
+        updateSnowballCooldown();
+        if (snowballCooldownTimer === null) {
+          snowballCooldownTimer = window.setInterval(updateSnowballCooldown, 250);
+        }
+      }
+
+      function updateSnowballCooldown() {
+        const secondsRemaining = Math.max(0, Math.ceil((snowballCooldownUntil - performance.now()) / 1000));
+        const displayText = `SNOWBALL: ${secondsRemaining}s`;
+        if (snowballCooldownDisplay.textContent !== displayText) {
+          snowballCooldownDisplay.textContent = displayText;
+        }
+        snowballCooldownDisplay.dataset.ready = String(secondsRemaining === 0);
+        if (secondsRemaining === 0 && snowballCooldownTimer !== null) {
+          window.clearInterval(snowballCooldownTimer);
+          snowballCooldownTimer = null;
+        }
+      }
+
+      function updateSnowball(delta) {
+        if (!activeSnowball) return;
+
+        activeSnowball.elapsed += delta;
+        const progress = Math.min(1, activeSnowball.elapsed / activeSnowball.duration);
+        const easedProgress = 1 - (1 - progress) * (1 - progress);
+        const target = activeSnowball.target && obstacles.includes(activeSnowball.target)
+          ? projectWorldPoint(
+            activeSnowball.target.x * 6.2,
+            activeSnowball.target.type === "tree" ? .8 : .25,
+            -58 + activeSnowball.target.z * 70,
+          )
+          : projectWorldPoint(state.playerX * 6.2, -.1, -28);
+        const x = activeSnowball.start.x + (target.x - activeSnowball.start.x) * easedProgress;
+        const y = activeSnowball.start.y + (target.y - activeSnowball.start.y) * easedProgress;
+        snowballProjectile.style.left = `${x}px`;
+        snowballProjectile.style.top = `${y}px`;
+        snowballProjectile.style.transform = `translate(-50%, -50%) scale(${1 - easedProgress * .35})`;
+
+        if (progress === 1) {
+          const targetIndex = activeSnowball.target ? obstacles.indexOf(activeSnowball.target) : -1;
+          if (targetIndex !== -1) obstacles.splice(targetIndex, 1);
+          activeSnowball = null;
+          snowballProjectile.hidden = true;
+        }
+      }
+
+      function drawMountain(points, color) {
+        const h = state.height;
+        ctx.beginPath();
+        ctx.moveTo(0, h * .39);
+        for (const [x, y] of points) ctx.lineTo(x * state.width, y * h);
+        ctx.lineTo(state.width, h * .39);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+      }
+
+      function drawScenery() {
+        const { width: w, height: h } = state;
+        const horizon = h * .36;
+        const curve = state.trackCurve * w * .065;
+        const sky = ctx.createLinearGradient(0, 0, 0, horizon + 30);
+        sky.addColorStop(0, "#88c9e8");
+        sky.addColorStop(.7, "#ccecf9");
+        sky.addColorStop(1, "#f5fcff");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, w, h);
+
+        const sun = ctx.createRadialGradient(w * .77, h * .14, 2, w * .77, h * .14, w * .18);
+        sun.addColorStop(0, "rgba(255,255,255,.92)");
+        sun.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = sun;
+        ctx.fillRect(w * .58, 0, w * .38, h * .42);
+
+        drawMountain([
+          [0, .34], [.09, .2], [.17, .31], [.28, .13], [.39, .31], [.53, .16],
+          [.66, .32], [.8, .14], [.92, .3], [1, .2],
+        ], "#b4d7e7");
+        drawMountain([
+          [0, .37], [.13, .28], [.25, .35], [.38, .23], [.49, .35], [.64, .25],
+          [.78, .35], [.89, .26], [1, .35],
+        ], "#e8f5fb");
+
+        ctx.beginPath();
+        ctx.moveTo(0, horizon);
+        ctx.quadraticCurveTo(w * .2, horizon - 9, w * .43, horizon + 7);
+        ctx.quadraticCurveTo(w * .7, horizon + 16, w, horizon - 2);
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        const snow = ctx.createLinearGradient(0, horizon, 0, h);
+        snow.addColorStop(0, "#f8fdff");
+        snow.addColorStop(.55, "#eff8fc");
+        snow.addColorStop(1, "#dfedf3");
+        ctx.fillStyle = snow;
+        ctx.fill();
+
+        const trailLeft = w * .42 + curve;
+        const trailRight = w * .59 + curve;
+        ctx.beginPath();
+        ctx.moveTo(trailLeft, h);
+        ctx.bezierCurveTo(w * .43 + curve, h * .8, w * .36 + curve * .7, h * .55, w * .49 + curve * .35, horizon);
+        ctx.bezierCurveTo(w * .56 + curve * .25, h * .53, w * .53 + curve * .85, h * .8, trailRight, h);
+        ctx.closePath();
+        const trail = ctx.createLinearGradient(0, horizon, 0, h);
+        trail.addColorStop(0, "rgba(255,255,255,.04)");
+        trail.addColorStop(.55, "rgba(255,255,255,.45)");
+        trail.addColorStop(1, "rgba(255,255,255,.8)");
+        ctx.fillStyle = trail;
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(171, 207, 222, .32)";
+        ctx.lineWidth = Math.max(1, w * .002);
+        for (const offset of [-.018, .018]) {
+          ctx.beginPath();
+          ctx.moveTo(w * (.5 + offset), h);
+          ctx.bezierCurveTo(w * (.49 + offset), h * .75, w * (.42 + offset), h * .52, w * .5, horizon + 16);
+          ctx.stroke();
+        }
+      }
+
+      function project(obstacle) {
+        const { width: w, height: h } = state;
+        const depth = obstacle.z;
+        const horizon = h * .36;
+        const perspective = .17 + depth * 1.28;
+        const roadCurve = state.trackCurve * w * .065 * (1 - depth);
+        return {
+          x: w * .5 + roadCurve + (obstacle.x - state.playerX) * w * .45 * perspective,
+          y: horizon + Math.pow(depth, 1.55) * (h - horizon) * 1.06,
+          scale: .13 + depth * 1.2,
+        };
+      }
+
+      function drawTree(obstacle, point) {
+        const size = Math.min(2.2, point.scale) * Math.max(.68, state.width / 760);
+        const height = 88 * size;
+        const width = 45 * size;
+        const baseY = point.y;
+        const x = point.x;
+
+        ctx.fillStyle = "rgba(67, 99, 111, .14)";
+        ctx.beginPath();
+        ctx.ellipse(x, baseY - 2 * size, width * .7, 5 * size, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#79583f";
+        ctx.fillRect(x - 4 * size, baseY - height * .37, 8 * size, height * .39);
+
+        const layers = [
+          { y: .55, half: .34, color: "#275a51" },
+          { y: .32, half: .5, color: "#2f7161" },
+          { y: .08, half: .37, color: "#438975" },
+        ];
+        for (const layer of layers) {
+          const top = baseY - height * layer.y;
+          const bottom = baseY - height * (layer.y - .38);
+          const half = width * layer.half;
+          ctx.beginPath();
+          ctx.moveTo(x, top);
+          ctx.lineTo(x - half, bottom);
+          ctx.quadraticCurveTo(x, bottom + 3 * size, x + half, bottom);
+          ctx.closePath();
+          ctx.fillStyle = layer.color;
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.moveTo(x, top + 8 * size);
+          ctx.lineTo(x - half * .72, bottom - 2 * size);
+          ctx.quadraticCurveTo(x, bottom + 2 * size, x + half * .76, bottom - 2 * size);
+          ctx.closePath();
+          ctx.fillStyle = "rgba(239, 251, 255, .9)";
+          ctx.fill();
+        }
+
+        if (obstacle.z > .42) {
+          ctx.fillStyle = "rgba(255,255,255,.28)";
+          ctx.beginPath();
+          ctx.arc(x - width * .4, baseY - height * .52, 2.5 * size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function drawRock(point, obstacle) {
+        const size = Math.min(2.1, point.scale) * Math.max(.72, state.width / 760);
+        const width = (obstacle.size || 15) * size;
+        const height = width * .61;
+        const x = point.x;
+        const y = point.y;
+
+        ctx.fillStyle = "rgba(84, 111, 124, .16)";
+        ctx.beginPath();
+        ctx.ellipse(x + 2 * size, y, width * 1.16, height * .52, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(x - width, y);
+        ctx.lineTo(x - width * .7, y - height * .55);
+        ctx.lineTo(x - width * .18, y - height);
+        ctx.lineTo(x + width * .45, y - height * .83);
+        ctx.lineTo(x + width, y - height * .12);
+        ctx.quadraticCurveTo(x + width * .68, y + height * .35, x, y + height * .22);
+        ctx.quadraticCurveTo(x - width * .68, y + height * .2, x - width, y);
+        ctx.closePath();
+        ctx.fillStyle = "#8299a5";
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(x - width * .7, y - height * .53);
+        ctx.lineTo(x - width * .18, y - height);
+        ctx.lineTo(x + width * .45, y - height * .83);
+        ctx.lineTo(x + width * .14, y - height * .46);
+        ctx.lineTo(x - width * .28, y - height * .4);
+        ctx.closePath();
+        ctx.fillStyle = "#f4fbfe";
+        ctx.fill();
+      }
+
+      function drawObstacles() {
+        const visible = obstacles
+          .filter((obstacle) => obstacle.z > 0 && obstacle.z < 1.2)
+          .sort((a, b) => a.z - b.z);
+        for (const obstacle of visible) {
+          const point = project(obstacle);
+          if (obstacle.type === "tree") drawTree(obstacle, point);
+          else drawRock(point, obstacle);
+        }
+      }
+
+      function drawSled() {
+        const { width: w, height: h } = state;
+        const x = w * .5;
+        const shift = state.playerX * Math.min(w * .105, 82);
+        const bottom = h * 1.04;
+        const nose = h * .865;
+        const bodyWidth = Math.min(w * .43, 330);
+
+        ctx.save();
+        ctx.translate(shift, 0);
+        ctx.translate(x, bottom);
+        ctx.rotate(state.cameraLean * -.04);
+        ctx.translate(-x, -bottom);
+        ctx.fillStyle = "rgba(74, 108, 127, .19)";
+        ctx.beginPath();
+        ctx.ellipse(x, h * 1.025, bodyWidth * .6, h * .055, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(x, nose);
+        ctx.lineTo(x - bodyWidth * .62, bottom);
+        ctx.lineTo(x - bodyWidth * .47, bottom + h * .025);
+        ctx.lineTo(x + bodyWidth * .47, bottom + h * .025);
+        ctx.lineTo(x + bodyWidth * .62, bottom);
+        ctx.closePath();
+        const deck = ctx.createLinearGradient(x, nose, x, bottom);
+        deck.addColorStop(0, "#ea724e");
+        deck.addColorStop(.38, "#e65e43");
+        deck.addColorStop(1, "#a63d38");
+        ctx.fillStyle = deck;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(x, nose + h * .018);
+        ctx.lineTo(x - bodyWidth * .09, bottom - h * .01);
+        ctx.lineTo(x + bodyWidth * .09, bottom - h * .01);
+        ctx.closePath();
+        ctx.fillStyle = "#f59a71";
+        ctx.fill();
+
+        ctx.strokeStyle = "#f8c5a5";
+        ctx.lineWidth = Math.max(2, w * .004);
+        ctx.beginPath();
+        ctx.moveTo(x - bodyWidth * .62, bottom - h * .006);
+        ctx.lineTo(x - bodyWidth * .47, bottom + h * .018);
+        ctx.moveTo(x + bodyWidth * .62, bottom - h * .006);
+        ctx.lineTo(x + bodyWidth * .47, bottom + h * .018);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawSnow(delta) {
+        const { width: w, height: h } = state;
+        for (const flake of snowflakes) {
+          if (state.mode === "running") {
+            flake.y += flake.speed * delta * (1 + state.elapsed * .025);
+            flake.x += flake.drift * delta;
+            if (flake.y > h) {
+              flake.y = -4;
+              flake.x = Math.random() * w;
+            }
+            if (flake.x < -5) flake.x = w + 5;
+            if (flake.x > w + 5) flake.x = -5;
+          }
+          ctx.globalAlpha = .25 + flake.size * .12;
+          ctx.fillStyle = "#fff";
+          ctx.beginPath();
+          ctx.arc(flake.x, flake.y, flake.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function drawScene(delta) {
+        if (!state.width || !state.height) return;
+        const flash = Math.min(.5, state.hitFlash * 1.8);
+        gl.clearColor(.72 + flash * .28, .87 + flash * .13, .94 + flash * .06, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+        const playerWorldX = state.playerX * 6.2;
+        const eye = [
+          playerWorldX + state.cameraLean * .12,
+          1.75 + state.jumpHeight * .38,
+          7.8,
+        ];
+        const viewProjection = currentViewProjection();
+        gl.uniformMatrix4fv(uniforms.viewProjection, false, viewProjection);
+        gl.uniform3fv(uniforms.eye, eye);
+        gl.uniform3f(uniforms.fogColor, .72 + flash * .28, .87 + flash * .13, .94 + flash * .06);
+        const raySamples = graphicsLevels[state.graphics].raySamples || 0;
+        const useRayTracedShadows = raySamples > 0;
+        gl.uniform1f(uniforms.rayTracedShadows, useRayTracedShadows ? 1 : 0);
+        gl.uniform1f(uniforms.raySamples, raySamples);
+        gl.uniform1f(uniforms.surfaceDetail, state.graphics === "mythic" ? 1 : 0);
+        if (useRayTracedShadows) {
+          updateRayTracedShadows(playerWorldX);
+        } else {
+          gl.uniform1f(uniforms.shadowCount, 0);
+        }
+        drawMesh(worldMesh, modelMatrix(0, 0, 0, 1));
+
+        dynamicLength = 0;
+        const visibleRoadsideTrees = graphicsLevels[state.graphics].roadsideTrees;
+        for (const tree of roadsideTrees.slice(0, visibleRoadsideTrees)) {
+          const z = wrapTrackPosition(tree.z + state.distance) - 84;
+          appendTransformed(treeMesh, tree.x, -.39, z, tree.scale, tree.yaw);
+        }
+        for (const obstacle of obstacles) {
+          if (obstacle.z <= 0 || obstacle.z >= 1.2) continue;
+          const z = -58 + obstacle.z * 70;
+          if (obstacle.type === "tree") {
+            appendTransformed(treeMesh, obstacle.x * 6.2, -.39, z, 1.02, 0);
+          } else {
+            appendTransformed(rockMesh, obstacle.x * 6.2, -.39, z, 1.9 + (obstacle.size - 12) * .045, 0);
+          }
+        }
+        if (dynamicLength > 0) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, dynamicBuffer);
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, dynamicVertices.subarray(0, dynamicLength));
+          bindMesh({ buffer: dynamicBuffer, count: dynamicLength / 9 });
+          gl.uniformMatrix4fv(uniforms.model, false, modelMatrix(0, 0, 0, 1));
+          gl.drawArrays(gl.TRIANGLES, 0, dynamicLength / 9);
+        }
+
+        if (state.mode === "running" && delta > 0) {
+          const travelSpeed = (.235 + Math.min(.225, Math.floor(state.elapsed / 3) * .025)) * 70;
+          const visibleSnowflakes = graphicsLevels[state.graphics].snowflakes;
+          for (const flake of snowflakes.slice(0, visibleSnowflakes)) {
+            flake.x += flake.drift * delta;
+            flake.y -= flake.fall * delta;
+            flake.z += travelSpeed * .58 * delta;
+            if (flake.z > 10 || flake.y < -.4) {
+              flake.x = (Math.random() - .5) * 28;
+              flake.y = 5 + Math.random() * 5;
+              flake.z = -72;
+            }
+          }
+        }
+        const visibleSnowflakes = graphicsLevels[state.graphics].snowflakes;
+        for (let i = 0; i < visibleSnowflakes; i += 1) {
+          const offset = i * 9;
+          snowflakeVertices[offset] = snowflakes[i].x;
+          snowflakeVertices[offset + 1] = snowflakes[i].y;
+          snowflakeVertices[offset + 2] = snowflakes[i].z;
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, snowflakeBuffer);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, snowflakeVertices);
+        bindMesh({ buffer: snowflakeBuffer, count: visibleSnowflakes });
+        gl.uniformMatrix4fv(uniforms.model, false, modelMatrix(0, 0, 0, 1));
+        gl.uniform1f(uniforms.pointMode, 1);
+        gl.drawArrays(gl.POINTS, 0, visibleSnowflakes);
+        gl.uniform1f(uniforms.pointMode, 0);
+
+        drawMesh(state.sled === "santa" ? santaSledMesh : sledMesh,
+          modelMatrix(playerWorldX, -.34 + state.jumpHeight, 5.2, 1, -state.cameraLean * .16));
+        if (state.hitFlash > 0) state.hitFlash = Math.max(0, state.hitFlash - delta);
+        if (state.antiLag) gl.flush();
+      }
+
+      let frameRequested = false;
+      function scheduleFrame() {
+        if (frameRequested) return;
+        frameRequested = true;
+        requestAnimationFrame(frame);
+      }
+
+      function spawnObstacle() {
+        const lane = Math.floor(Math.random() * 7);
+        const x = (lane - 3) * .265 + (Math.random() - .5) * .07;
+        obstacles.push({
+          x,
+          z: .015,
+          type: Math.random() < .6 ? "tree" : "rock",
+          size: 12 + Math.random() * 7,
+        });
+      }
+
+      function startGame() {
+        obstacles.length = 0;
+        activeSnowball = null;
+        snowballProjectile.hidden = true;
+        state.mode = "running";
+        state.playerX = 0;
+        state.steer = 0;
+        state.cameraLean = 0;
+        state.jumpHeight = 0;
+        state.jumpVelocity = 0;
+        state.elapsed = 0;
+        state.distance = 0;
+        state.displayedScore = -1;
+        state.spawnTimer = .18 * difficultyLevels[state.difficulty].obstacleInterval;
+        state.hitFlash = 0;
+        state.lastFrame = performance.now();
+        keys.clear();
+        scoreDisplay.textContent = "0";
+        overlay.hidden = true;
+        finalScore.style.display = "none";
+        scheduleFrame();
+      }
+
+      function crash() {
+        if (state.mode !== "running") return;
+        state.mode = "crashed";
+        state.hitFlash = .35;
+        const score = Math.floor(state.elapsed);
+        state.scoreBank += score;
+        try {
+          localStorage.setItem("snow-rider-score-bank", String(state.scoreBank));
+        } catch (_) {}
+        updateSledMenu();
+        title.textContent = "Crash!";
+        badge.textContent = "Run over";
+        description.textContent = "You hit an obstacle. The mountain is calling—hop back on your sled and try again.";
+        startButton.textContent = "RIDE AGAIN";
+        finalScoreValue.textContent = String(score);
+        finalScore.style.display = "block";
+        overlay.hidden = false;
+        startButton.focus({ preventScroll: true });
+      }
+
+      function jump() {
+        if (state.mode !== "running" || state.jumpHeight > 0) return;
+        state.jumpVelocity = 14 * Math.sqrt(.75);
+      }
+
+      function update(delta) {
+        updateSnowball(delta);
+        if (state.mode !== "running") return;
+        state.elapsed += delta;
+        if (state.jumpHeight > 0 || state.jumpVelocity > 0) {
+          state.jumpHeight = Math.max(0, state.jumpHeight + state.jumpVelocity * delta);
+          state.jumpVelocity -= 22 * delta;
+          if (state.jumpHeight === 0) state.jumpVelocity = 0;
+        }
+        const score = Math.floor(state.elapsed);
+        if (score !== state.displayedScore) {
+          state.displayedScore = score;
+          scoreDisplay.textContent = String(score);
+        }
+
+        const keyboardSteer = (keys.has("ArrowRight") || keys.has("d") || keys.has("D") ? 1 : 0)
+          - (keys.has("ArrowLeft") || keys.has("a") || keys.has("A") ? 1 : 0);
+        const steer = state.steer || keyboardSteer;
+        state.playerX = Math.max(-.91, Math.min(.91, state.playerX + steer * delta * 1.35));
+        if (state.antiLag) {
+          state.cameraLean = steer;
+        } else {
+          state.cameraLean += (steer - state.cameraLean) * Math.min(1, delta * 7);
+        }
+
+        state.spawnTimer -= delta;
+        if (state.spawnTimer <= 0) {
+          spawnObstacle();
+          const intervalScale = difficultyLevels[state.difficulty].obstacleInterval;
+          state.spawnTimer = (Math.max(.46, .82 - state.elapsed * .006) + Math.random() * .28) * intervalScale;
+        }
+
+        const speedTier = Math.floor(state.elapsed / 3);
+        const speed = Math.min(.46, .235 + speedTier * .025) * difficultyLevels[state.difficulty].speed;
+        state.distance += speed * delta * 70;
+        for (let i = obstacles.length - 1; i >= 0; i -= 1) {
+          const obstacle = obstacles[i];
+          obstacle.z += speed * delta;
+          const collisionWidth = obstacle.type === "tree" ? .13 : .22;
+          const clearsBoulder = obstacle.type === "rock"
+            && state.jumpHeight > .72 * (1.9 + (obstacle.size - 12) * .045) + .35;
+          if (obstacle.z >= .87 && obstacle.z < .87 + speed * delta * 1.5
+            && Math.abs(obstacle.x - state.playerX) < collisionWidth && !clearsBoulder
+            && activeSnowball?.target !== obstacle) {
+            crash();
+            return;
+          }
+          if (obstacle.z > 1.2) obstacles.splice(i, 1);
+        }
+      }
+
+      function frame(now) {
+        frameRequested = false;
+        const delta = Math.min(.04, Math.max(0, (now - (state.lastFrame || now)) / 1000));
+        state.lastFrame = now;
+        update(delta);
+        drawScene(delta);
+        if (state.mode === "running" || state.hitFlash > 0) scheduleFrame();
+      }
+
+      window.addEventListener("resize", resize);
+      document.addEventListener("fullscreenchange", () => {
+        updateFullscreenButton();
+        updateSnowballCooldown();
+        resize();
+      });
+      window.addEventListener("keydown", (event) => {
+        if (event.target instanceof HTMLButtonElement) return;
+        if (["ArrowLeft", "ArrowRight", "a", "A", "d", "D"].includes(event.key)) {
+          event.preventDefault();
+          keys.add(event.key);
+        }
+        if (event.key === " " || event.key === "w" || event.key === "W") {
+          event.preventDefault();
+          if (state.mode === "running") {
+            if (!event.repeat) jump();
+          } else if (event.key === " ") {
+            startGame();
+          }
+        } else if (event.key === "Enter" && state.mode !== "running") {
+          startGame();
+        }
+      });
+      window.addEventListener("keyup", (event) => keys.delete(event.key));
+      window.addEventListener("blur", () => keys.clear());
+      startButton.addEventListener("click", startGame);
+      fullscreenButton.addEventListener("click", toggleFullscreen);
+      canvas.addEventListener("mousedown", (event) => {
+        if (event.button === 0) fireSnowball();
+      });
+      document.getElementById("jump-button").addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        jump();
+      });
+
+      for (const button of document.querySelectorAll("[data-steer]")) {
+        const stopSteering = () => { state.steer = 0; };
+        button.addEventListener("pointerdown", (event) => {
+          event.preventDefault();
+          state.steer = Number(button.dataset.steer);
+          button.setPointerCapture(event.pointerId);
+        });
+        button.addEventListener("pointerup", stopSteering);
+        button.addEventListener("pointercancel", stopSteering);
+        button.addEventListener("lostpointercapture", stopSteering);
+      }
+
+      function setGraphics(level) {
+        if (!graphicsLevels[level]) return;
+        state.graphics = level;
+        game.dataset.graphics = level;
+        for (const button of graphicsButtons) {
+          button.setAttribute("aria-pressed", String(button.dataset.graphics === level));
+        }
+        try {
+          localStorage.setItem("snow-rider-graphics", level);
+        } catch (_) {}
+        resize();
+      }
+
+      function setDifficulty(level) {
+        if (!difficultyLevels[level]) return;
+        state.difficulty = level;
+        game.dataset.difficulty = level;
+        for (const button of difficultyButtons) {
+          button.setAttribute("aria-pressed", String(button.dataset.difficulty === level));
+        }
+        try {
+          localStorage.setItem("snow-rider-difficulty", level);
+        } catch (_) {}
+      }
+
+      function setUpscaling(level) {
+        if (!upscalingLevels[level]) return;
+        state.upscaling = level;
+        game.dataset.upscaling = level;
+        for (const button of upscalingButtons) {
+          button.setAttribute("aria-pressed", String(button.dataset.upscaling === level));
+        }
+        try {
+          localStorage.setItem("snow-rider-upscaling", level);
+        } catch (_) {}
+        resize();
+      }
+
+      function setAntiLag(enabled) {
+        state.antiLag = enabled;
+        game.dataset.antiLag = String(enabled);
+        for (const button of antiLagButtons) {
+          button.setAttribute("aria-pressed", String(button.dataset.antiLag === (enabled ? "on" : "off")));
+        }
+        try {
+          localStorage.setItem("snow-rider-anti-lag", enabled ? "on" : "off");
+        } catch (_) {}
+      }
+
+      function updateSledMenu() {
+        sledBalance.textContent = `SCORE BANK: ${state.scoreBank}`;
+        for (const button of sledButtons) {
+          const isSanta = button.dataset.sled === "santa";
+          button.disabled = isSanta && !state.santaUnlocked;
+          button.setAttribute("aria-pressed", String(button.dataset.sled === state.sled));
+          button.textContent = isSanta
+            ? state.santaUnlocked ? "SANTA SLEIGH" : "SANTA SLEIGH · 15 SCORE"
+            : "CLASSIC";
+        }
+        santaPurchaseButton.disabled = state.santaUnlocked || state.scoreBank < 15;
+        santaPurchaseButton.textContent = state.santaUnlocked
+          ? "SANTA SLEIGH UNLOCKED"
+          : state.scoreBank < 15
+            ? `EARN ${15 - state.scoreBank} MORE SCORE TO UNLOCK`
+            : "UNLOCK SANTA SLEIGH · 15 SCORE";
+      }
+
+      function setSled(sled) {
+        if (sled !== "classic" && !(sled === "santa" && state.santaUnlocked)) return;
+        state.sled = sled;
+        game.dataset.sled = sled;
+        try {
+          localStorage.setItem("snow-rider-sled", sled);
+        } catch (_) {}
+        updateSledMenu();
+      }
+
+      function unlockSantaSled() {
+        if (state.santaUnlocked || state.scoreBank < 15) return;
+        state.scoreBank -= 15;
+        state.santaUnlocked = true;
+        try {
+          localStorage.setItem("snow-rider-score-bank", String(state.scoreBank));
+          localStorage.setItem("snow-rider-santa-unlocked", "true");
+        } catch (_) {}
+        setSled("santa");
+      }
+
+      for (const button of graphicsButtons) {
+        button.addEventListener("click", () => setGraphics(button.dataset.graphics));
+      }
+      for (const button of difficultyButtons) {
+        button.addEventListener("click", () => setDifficulty(button.dataset.difficulty));
+      }
+      for (const button of upscalingButtons) {
+        button.addEventListener("click", () => setUpscaling(button.dataset.upscaling));
+      }
+      for (const button of antiLagButtons) {
+        button.addEventListener("click", () => setAntiLag(button.dataset.antiLag === "on"));
+      }
+      for (const button of sledButtons) {
+        button.addEventListener("click", () => setSled(button.dataset.sled));
+      }
+      santaPurchaseButton.addEventListener("click", unlockSantaSled);
+
+      setGraphics(savedGraphics);
+      setDifficulty(savedDifficulty);
+      setUpscaling(savedUpscaling);
+      setAntiLag(savedAntiLag === "on");
+      setSled(savedSled);
+      updateFullscreenButton();
+      resize();
+    })();
+  </script>
+</body>
+</html>
