@@ -221,9 +221,11 @@
       position: absolute;
       z-index: 3;
       inset: 0;
-      display: grid;
-      place-items: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
       padding: 24px;
+      overflow-y: auto;
       background: linear-gradient(180deg, rgba(225, 246, 255, .12), rgba(32, 75, 99, .2));
     }
 
@@ -238,6 +240,8 @@
       box-shadow: 0 20px 60px rgba(36, 82, 107, .2);
       text-align: center;
       backdrop-filter: blur(14px);
+      flex: 0 0 auto;
+      margin-block: auto;
     }
 
     .badge {
@@ -538,8 +542,6 @@
 
     @media (max-height: 680px) {
       .overlay {
-        overflow-y: auto;
-        place-items: start center;
         padding: 12px;
       }
       .card { padding-top: 20px; padding-bottom: 20px; }
@@ -581,11 +583,11 @@
         <span class="badge" id="badge">Fresh powder awaits</span>
         <h1 id="overlay-title">Snow Rider 3D</h1>
         <p class="description" id="description">Weave through the winter forest and leap over big boulders. How long can you stay upright?</p>
-        <div class="instructions" aria-label="Use arrow keys or A and D to steer, W or Space to jump">
+        <div class="instructions" aria-label="Use left and right arrow keys or A and D to steer, and the up arrow, W, or Space to jump">
           <span class="key">← &nbsp; A</span>
           <span class="key">STEER</span>
           <span class="key">D &nbsp; →</span>
-          <span class="key">W / SPACE &nbsp; JUMP</span>
+          <span class="key">↑ / W / SPACE &nbsp; JUMP</span>
         </div>
         <div class="graphics-setting" role="group" aria-labelledby="graphics-label">
           <span class="graphics-label" id="graphics-label">Graphics</span>
@@ -703,9 +705,9 @@
       };
       const difficultyLevels = {
         low: { obstacleInterval: 1.3, speed: .82 },
-        medium: { obstacleInterval: 1, speed: 1 },
-        hard: { obstacleInterval: .82, speed: 1.12 },
-        hell: { obstacleInterval: .64, speed: 1.28 },
+        medium: { obstacleInterval: 1 / 1.1, speed: 1.1 },
+        hard: { obstacleInterval: .82 / 1.2, speed: 1.12 * 1.2 },
+        hell: { obstacleInterval: .64 / 1.2, speed: 1.28 * 1.2 },
       };
       const frameCaps = ["30", "60", "120", "144", "240", "uncapped"];
       const upscalingLevels = { potato: .2, "ultra-performance": .45, performance: .6, mixed: .75, quality: .9, off: 1, overdrive: 1.2, "2x-native": 2 };
@@ -1131,7 +1133,7 @@
           if (obstacle.z <= 0 || obstacle.z >= 1.2) continue;
           const x = obstacle.x * 6.2;
           const z = -58 + obstacle.z * 70;
-          const scale = obstacle.type === "tree" ? 1.02 : 1.9 + (obstacle.size - 12) * .045;
+          const scale = obstacle.type === "tree" ? 1.02 : getRockMeshScale(obstacle);
           candidates.push({
             x,
             y: obstacle.type === "tree" ? -.39 + scale * 1.65 : -.39 + scale * .3,
@@ -1388,7 +1390,7 @@
         const target = activeSnowball.target && obstacles.includes(activeSnowball.target)
           ? projectWorldPoint(
             activeSnowball.target.x * 6.2,
-            activeSnowball.target.type === "tree" ? .8 : .25,
+            activeSnowball.target.type === "tree" ? .8 : activeSnowball.target.type === "smallRock" ? .05 : .25,
             -58 + activeSnowball.target.z * 70,
           )
           : projectWorldPoint(state.playerX * 6.2, -.1, -28);
@@ -1702,7 +1704,7 @@
           if (obstacle.type === "tree") {
             appendTransformed(treeMesh, obstacle.x * 6.2, -.39, z, 1.02, 0);
           } else {
-            appendTransformed(rockMesh, obstacle.x * 6.2, -.39, z, 1.9 + (obstacle.size - 12) * .045, 0);
+            appendTransformed(rockMesh, obstacle.x * 6.2, -.39, z, getRockMeshScale(obstacle), 0);
           }
         }
         if (dynamicLength > 0) {
@@ -1758,12 +1760,20 @@
       function spawnObstacle() {
         const lane = Math.floor(Math.random() * 7);
         const x = (lane - 3) * .265 + (Math.random() - .5) * .07;
+        const roll = Math.random();
+        const type = roll < .51 ? "tree" : roll < .85 ? "rock" : "smallRock";
         obstacles.push({
           x,
           z: .015,
-          type: Math.random() < .6 ? "tree" : "rock",
-          size: 12 + Math.random() * 7,
+          type,
+          size: type === "smallRock" ? 5 + Math.random() * 3 : 12 + Math.random() * 7,
         });
+      }
+
+      function getRockMeshScale(obstacle) {
+        return obstacle.type === "smallRock"
+          ? .8 + (obstacle.size - 5) * .08
+          : 1.9 + (obstacle.size - 12) * .045;
       }
 
       function startGame() {
@@ -1852,11 +1862,12 @@
         for (let i = obstacles.length - 1; i >= 0; i -= 1) {
           const obstacle = obstacles[i];
           obstacle.z += speed * delta;
-          const collisionWidth = obstacle.type === "tree" ? .13 : .22;
-          const clearsBoulder = obstacle.type === "rock"
-            && state.jumpHeight > .72 * (1.9 + (obstacle.size - 12) * .045) + .35;
+          const collisionWidth = obstacle.type === "tree" ? .13 : obstacle.type === "smallRock" ? .09 : .22;
+          const clearsRock = obstacle.type === "rock"
+            && state.jumpHeight > .72 * getRockMeshScale(obstacle) + .35;
+          const clearsSmallRock = obstacle.type === "smallRock" && state.jumpHeight > .35;
           if (obstacle.z >= .87 && obstacle.z < .87 + speed * delta * 1.5
-            && Math.abs(obstacle.x - state.playerX) < collisionWidth && !clearsBoulder
+            && Math.abs(obstacle.x - state.playerX) < collisionWidth && !clearsRock && !clearsSmallRock
             && activeSnowball?.target !== obstacle) {
             crash();
             return;
@@ -1891,7 +1902,7 @@
           event.preventDefault();
           keys.add(event.key);
         }
-        if (event.key === " " || event.key === "w" || event.key === "W") {
+        if (event.key === " " || event.key === "ArrowUp" || event.key === "w" || event.key === "W") {
           event.preventDefault();
           if (state.mode === "running") {
             if (!event.repeat) jump();
