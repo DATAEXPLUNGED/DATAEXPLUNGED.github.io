@@ -591,7 +591,7 @@
             <button class="graphics-button" type="button" data-graphics="ultra" aria-pressed="false">ULTRA</button>
             <button class="graphics-button" type="button" data-graphics="mythic" aria-pressed="false">MYTHIC</button>
           </div>
-          <p class="upscaling-note">Mythic targets 1440p with procedural snow detail and 9-sample soft shadows; it is not full path tracing or a texture pack.</p>
+          <p class="upscaling-note">Mythic targets a 2160p render height (4K-class detail) at 100% render scale; GPU limits may reduce it.</p>
         </div>
         <div class="graphics-setting difficulty-setting" role="group" aria-labelledby="difficulty-label">
           <span class="graphics-label" id="difficulty-label">Difficulty</span>
@@ -680,7 +680,7 @@
         high: { dpr: 1.5, snowflakes: 96, roadsideTrees: 24, snowballFromSled: true },
         ultra: { dpr: 2, snowflakes: 192, roadsideTrees: 24, raySamples: 5, snowballFromSled: true },
         super: { dpr: 2, snowflakes: 144, roadsideTrees: 24, raySamples: 1, snowballFromSled: true },
-        mythic: { renderHeight: 1440, snowflakes: 240, roadsideTrees: 24, raySamples: 9, snowballFromSled: true },
+        mythic: { renderHeight: 2160, snowflakes: 360, roadsideTrees: 24, raySamples: 13, snowballFromSled: true },
       };
       const difficultyLevels = {
         low: { obstacleInterval: 1.3, speed: .82 },
@@ -804,7 +804,7 @@
           if (hitDistance <= 0.08) return 1.0;
           float perpendicular = sqrt(max(0.0, perpendicularSquared));
           float penumbra = max(0.08, sphere.w * 0.12 + alongRay * 0.025);
-          return mix(0.46, 1.0, smoothstep(sphere.w - penumbra, sphere.w, perpendicular));
+          return mix(0.38, 1.0, smoothstep(sphere.w - penumbra, sphere.w, perpendicular));
         }
         float traceLightRay(vec3 position, vec3 rayDirection) {
           float visibility = 1.0;
@@ -826,7 +826,26 @@
           if (u_rayTracedShadows > 0.5 && u_pointMode < 0.5 && normal.y > 0.8) {
             vec3 rayOrigin = v_worldPosition + normal * 0.03;
             float visibility = traceLightRay(rayOrigin, lightDirection);
-            if (u_raySamples > 5.5) {
+            if (u_raySamples > 11.5) {
+              vec3 tangent = normalize(cross(lightDirection, vec3(0.0, 0.0, 1.0)));
+              vec3 bitangent = normalize(cross(lightDirection, tangent));
+              float spread = 0.045;
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection + (tangent + bitangent) * spread));
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection + (-tangent + bitangent) * spread));
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection + (tangent - bitangent) * spread));
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection - (tangent + bitangent) * spread));
+              spread = 0.085;
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection + tangent * spread));
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection - tangent * spread));
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection + bitangent * spread));
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection - bitangent * spread));
+              spread = 0.07;
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection + (tangent + bitangent) * spread));
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection + (-tangent + bitangent) * spread));
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection + (tangent - bitangent) * spread));
+              visibility += traceLightRay(rayOrigin, normalize(lightDirection - (tangent + bitangent) * spread));
+              visibility *= 0.0769231;
+            } else if (u_raySamples > 5.5) {
               vec3 tangent = normalize(cross(lightDirection, vec3(0.0, 0.0, 1.0)));
               vec3 bitangent = normalize(cross(lightDirection, tangent));
               float spread = 0.045;
@@ -855,8 +874,10 @@
           float surfaceDetail = 1.0;
           if (u_surfaceDetail > 0.5 && normal.y > 0.8) {
             vec2 detailCell = floor(v_worldPosition.xz * 22.0);
+            vec2 fineCell = floor(v_worldPosition.xz * 78.0);
             float grain = fract(sin(dot(detailCell, vec2(127.1, 311.7))) * 43758.5453);
-            surfaceDetail = 0.985 + grain * 0.015;
+            float fineGrain = fract(sin(dot(fineCell, vec2(269.5, 183.3))) * 43758.5453);
+            surfaceDetail = 0.94 + grain * 0.035 + fineGrain * 0.025;
           }
           float fog = smoothstep(48.0, 112.0, v_distance);
           gl_FragColor = vec4(mix(v_color * light * surfaceDetail, u_fogColor, fog), 1.0);
@@ -1105,7 +1126,7 @@
         }
       }
 
-      const snowflakes = Array.from({ length: 240 }, () => ({
+      const snowflakes = Array.from({ length: 360 }, () => ({
         x: (Math.random() - .5) * 28,
         y: .8 + Math.random() * 8,
         z: -72 + Math.random() * 80,
