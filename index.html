@@ -230,7 +230,7 @@
     .overlay[hidden] { display: none; }
 
     .card {
-      width: min(720px, 100%);
+      width: min(860px, 100%);
       padding: 30px 32px 28px;
       border: 1px solid rgba(255, 255, 255, .94);
       border-radius: 25px;
@@ -605,6 +605,7 @@
         <div class="graphics-setting" role="group" aria-labelledby="upscaling-label">
           <span class="graphics-label" id="upscaling-label">Upscaling</span>
           <div class="upscaling-options">
+            <button class="graphics-button" type="button" data-upscaling="potato" aria-label="Potato, 20% render scale" title="Potato · 20%" aria-pressed="false"><span>POTATO</span><span>20%</span></button>
             <button class="graphics-button" type="button" data-upscaling="ultra-performance" aria-label="Ultra Performance, 45% render scale" title="Ultra Performance · 45%" aria-pressed="false"><span>ULTRA</span><span>PERF</span><span>45%</span></button>
             <button class="graphics-button" type="button" data-upscaling="performance" aria-label="Performance, 60% render scale" title="Performance · 60%" aria-pressed="false"><span>PERF</span><span>60%</span></button>
             <button class="graphics-button" type="button" data-upscaling="mixed" aria-label="Mixed, 75% render scale" title="Mixed · 75%" aria-pressed="true"><span>MIXED</span><span>75%</span></button>
@@ -613,7 +614,7 @@
             <button class="graphics-button" type="button" data-upscaling="overdrive" aria-label="Overdrive, 120% render scale" title="Overdrive · 120%" aria-pressed="false"><span>OVER</span><span>DRIVE</span><span>120%</span></button>
             <button class="graphics-button" type="button" data-upscaling="2x-native" aria-label="2X Native, 200% render scale" title="2X Native · 200%" aria-pressed="false"><span>2X</span><span>NATIVE</span><span>200%</span></button>
           </div>
-          <p class="upscaling-note">45%, 60%, 75%, 90%, 100%, 120%, or 200% render scale; browser-scaled, not Intel XeSS, FSR, or DLSS.</p>
+          <p class="upscaling-note">20%, 45%, 60%, 75%, 90%, 100%, 120%, or 200% render scale; browser-scaled, not Intel XeSS, FSR, or DLSS.</p>
         </div>
         <div class="graphics-setting" role="group" aria-labelledby="anti-lag-label">
           <span class="graphics-label" id="anti-lag-label">Anti-Lag</span>
@@ -688,7 +689,7 @@
         hard: { obstacleInterval: .82, speed: 1.12 },
         hell: { obstacleInterval: .64, speed: 1.28 },
       };
-      const upscalingLevels = { "ultra-performance": .45, performance: .6, mixed: .75, quality: .9, off: 1, overdrive: 1.2, "2x-native": 2 };
+      const upscalingLevels = { potato: .2, "ultra-performance": .45, performance: .6, mixed: .75, quality: .9, off: 1, overdrive: 1.2, "2x-native": 2 };
       let savedGraphics = "medium";
       let savedDifficulty = "medium";
       let savedUpscaling = "mixed";
@@ -703,7 +704,7 @@
         if (["low", "medium", "hard", "hell"].includes(localStorage.getItem("snow-rider-difficulty"))) {
           savedDifficulty = localStorage.getItem("snow-rider-difficulty");
         }
-        if (["ultra-performance", "performance", "mixed", "quality", "off", "overdrive", "2x-native"].includes(localStorage.getItem("snow-rider-upscaling"))) {
+        if (["potato", "ultra-performance", "performance", "mixed", "quality", "off", "overdrive", "2x-native"].includes(localStorage.getItem("snow-rider-upscaling"))) {
           savedUpscaling = localStorage.getItem("snow-rider-upscaling");
         }
         if (["off", "on"].includes(localStorage.getItem("snow-rider-anti-lag"))) {
