@@ -128,6 +128,49 @@
 
     .snowball-cooldown[data-ready="true"] { color: #1689a8; }
 
+    .super-ability-status {
+      position: absolute;
+      z-index: 2;
+      bottom: 18px;
+      left: 18px;
+      padding: 8px 11px;
+      border: 1px solid rgba(148, 236, 255, .9);
+      border-radius: 999px;
+      background: rgba(14, 53, 74, .82);
+      box-shadow: 0 0 14px rgba(67, 207, 240, .28);
+      color: #e7fbff;
+      font-size: 10px;
+      font-weight: 850;
+      letter-spacing: .04em;
+      pointer-events: none;
+    }
+
+    .force-field {
+      position: absolute;
+      z-index: 1;
+      bottom: 5%;
+      left: 50%;
+      width: min(54%, 420px);
+      height: min(28%, 180px);
+      min-width: 180px;
+      min-height: 100px;
+      transform: translateX(-50%);
+      border: 2px solid rgba(108, 233, 255, .9);
+      border-radius: 50%;
+      background: radial-gradient(ellipse, rgba(47, 198, 232, .03) 48%, rgba(47, 198, 232, .16) 82%, rgba(47, 198, 232, .27));
+      box-shadow: inset 0 0 24px rgba(113, 237, 255, .42), 0 0 24px rgba(54, 206, 244, .62);
+      pointer-events: none;
+      animation: force-field-pulse .7s ease-in-out infinite alternate;
+    }
+
+    .force-field[hidden],
+    .super-ability-status[hidden] { display: none; }
+
+    @keyframes force-field-pulse {
+      from { opacity: .7; }
+      to { opacity: 1; }
+    }
+
     .fullscreen-button {
       min-height: 42px;
       border: 1px solid rgba(255, 255, 255, .9);
@@ -526,6 +569,7 @@
       .score { min-width: 91px; padding: 8px 12px; }
       .score-value { font-size: 24px; }
       .snowball-cooldown { top: 72px; right: 14px; }
+      .super-ability-status { top: 66px; bottom: auto; left: 14px; }
       .fullscreen-button {
         width: 42px;
         padding: 0;
@@ -551,12 +595,14 @@
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; }
+      .force-field { animation: none; }
     }
   </style>
 </head>
 <body>
   <main class="game" aria-label="Snow Rider 3D game">
     <canvas id="game-canvas" aria-label="First-person sled ride through a snowy forest"></canvas>
+    <div class="force-field" id="force-field" aria-hidden="true" hidden></div>
 
     <header class="topbar">
       <div class="brand">Snow Rider <span>Alpine run</span></div>
@@ -570,6 +616,7 @@
     <div class="snowball-cooldown" id="snowball-cooldown" role="timer" aria-label="Snowball cooldown, seconds remaining">SNOWBALL: 0s</div>
     <div class="snowball-projectile" id="snowball-projectile" aria-hidden="true" hidden></div>
     <div class="game-status" id="game-status" role="status" aria-live="polite" hidden></div>
+    <div class="super-ability-status" id="super-ability-status" role="status" aria-live="polite" hidden></div>
     <div class="hint">MOUSE 1: THROW SNOWBALL (20s) · STEER · JUMP</div>
 
     <div class="touch-controls" aria-label="Steering and jump controls">
@@ -648,9 +695,13 @@
           <div class="sled-options">
             <button class="graphics-button sled-button" type="button" data-sled="classic" aria-pressed="true">CLASSIC</button>
             <button class="graphics-button sled-button" type="button" data-sled="santa" aria-label="Santa sleigh, costs 15 score" aria-pressed="false" disabled>SANTA SLEIGH</button>
+            <button class="graphics-button sled-button" type="button" data-sled="rudolph" aria-label="Rudolph sleigh, costs 100 score" aria-pressed="false" disabled>RUDOLPH</button>
+            <button class="graphics-button sled-button" type="button" data-sled="super" aria-label="Super sled, costs 150 score" aria-pressed="false" disabled>SUPER SLED</button>
           </div>
           <p class="sled-balance" id="sled-balance" aria-live="polite">SCORE BANK: 0</p>
           <button class="sled-purchase" type="button" id="sled-purchase">UNLOCK SANTA SLEIGH · 15 SCORE</button>
+          <button class="sled-purchase" type="button" id="rudolph-purchase">UNLOCK RUDOLPH SLEIGH · 100 SCORE</button>
+          <button class="sled-purchase" type="button" id="super-purchase">UNLOCK SUPER SLED · 150 SCORE</button>
         </div>
         <button class="start-button" id="start-button" type="button">START RIDING</button>
         <p class="final-score" id="final-score">Run score: <strong id="final-score-value">0</strong></p>
@@ -679,10 +730,14 @@
       const finalScoreValue = document.getElementById("final-score-value");
       const sledBalance = document.getElementById("sled-balance");
       const santaPurchaseButton = document.getElementById("sled-purchase");
+      const rudolphPurchaseButton = document.getElementById("rudolph-purchase");
+      const superPurchaseButton = document.getElementById("super-purchase");
       const fullscreenButton = document.getElementById("fullscreen-button");
       const snowballCooldownDisplay = document.getElementById("snowball-cooldown");
       const snowballProjectile = document.getElementById("snowball-projectile");
       const gameStatus = document.getElementById("game-status");
+      const superAbilityStatus = document.getElementById("super-ability-status");
+      const forceField = document.getElementById("force-field");
       const graphicsButtons = document.querySelectorAll("[data-graphics]");
       const difficultyButtons = document.querySelectorAll("[data-difficulty]");
       const frameCapButtons = document.querySelectorAll("[data-frame-cap]");
@@ -719,6 +774,8 @@
       let savedScoreBank = 0;
       let savedSled = "classic";
       let savedSantaUnlocked = false;
+      let savedRudolphUnlocked = false;
+      let savedSuperSledUnlocked = false;
       try {
         if (["low", "medium", "high", "ultra", "super", "mythic"].includes(localStorage.getItem("snow-rider-graphics"))) {
           savedGraphics = localStorage.getItem("snow-rider-graphics");
@@ -736,11 +793,15 @@
         const storedScoreBank = Number(localStorage.getItem("snow-rider-score-bank"));
         if (Number.isSafeInteger(storedScoreBank) && storedScoreBank >= 0) savedScoreBank = storedScoreBank;
         savedSantaUnlocked = localStorage.getItem("snow-rider-santa-unlocked") === "true";
-        if (["classic", "santa"].includes(localStorage.getItem("snow-rider-sled"))) {
+        savedRudolphUnlocked = localStorage.getItem("snow-rider-rudolph-unlocked") === "true";
+        savedSuperSledUnlocked = localStorage.getItem("snow-rider-super-unlocked") === "true";
+        if (["classic", "santa", "rudolph", "super"].includes(localStorage.getItem("snow-rider-sled"))) {
           savedSled = localStorage.getItem("snow-rider-sled");
         }
       } catch (_) {}
       if (savedSled === "santa" && !savedSantaUnlocked) savedSled = "classic";
+      if (savedSled === "rudolph" && !savedRudolphUnlocked) savedSled = "classic";
+      if (savedSled === "super" && !savedSuperSledUnlocked) savedSled = "classic";
       const state = {
         mode: "ready",
         width: 0,
@@ -753,6 +814,8 @@
         antiLag: savedAntiLag === "on",
         scoreBank: savedScoreBank,
         santaUnlocked: savedSantaUnlocked,
+        rudolphUnlocked: savedRudolphUnlocked,
+        superSledUnlocked: savedSuperSledUnlocked,
         sled: savedSled,
         playerX: 0,
         steer: 0,
@@ -768,6 +831,9 @@
         fallProgress: 0,
         fallTargetX: 0,
         fallTargetZ: 0,
+        runScoreBonus: 0,
+        superAbilityUntil: 0,
+        superAbilityReadyAt: 0,
       };
 
       if (!gl) {
@@ -1129,6 +1195,67 @@
       addBox(santaSledData, 0, .71, .28, .56, .025, .12, santaGold);
       addBox(santaSledData, 0, .705, .28, .07, .035, .07, presentRed);
       const santaSledMesh = buildMesh(santaSledData);
+
+      const rudolphSledData = [];
+      const rudolphBrown = color("#8a5434");
+      const rudolphDarkBrown = color("#633b2c");
+      const rudolphRed = color("#d92736");
+      const rudolphGold = color("#f3c75f");
+      const rudolphGreen = color("#237650");
+      addTriangle(rudolphSledData, sledTop[0], sledTop[1], sledTop[2], color("#b63b3b"));
+      addBox(rudolphSledData, 0, .38, .68, 1.38, .14, .12, color("#7f2933"));
+      addTriangle(rudolphSledData, [0, .42, -1.35], [0, .05, .72], [-.62, .24, .65], color("#8f3036"));
+      addTriangle(rudolphSledData, [0, .42, -1.35], [.62, .24, .65], [0, .05, .72], color("#c24842"));
+      addTriangle(rudolphSledData, [-.62, .24, .65], [0, .05, .72], [.62, .24, .65], color("#7f2933"));
+      addBox(rudolphSledData, -.5, .04, .35, .09, .09, 1.35, rudolphGold);
+      addBox(rudolphSledData, .5, .04, .35, .09, .09, 1.35, rudolphGold);
+      addBox(rudolphSledData, 0, .48, .3, .92, .48, .72, rudolphGreen);
+      addBox(rudolphSledData, 0, .55, -.57, .52, .4, .8, rudolphBrown);
+      addBox(rudolphSledData, 0, .76, -.99, .28, .43, .28, rudolphBrown);
+      addBox(rudolphSledData, 0, .98, -1.12, .42, .34, .4, rudolphBrown);
+      addBox(rudolphSledData, -.23, 1.02, -1.08, .13, .09, .24, rudolphBrown);
+      addBox(rudolphSledData, .23, 1.02, -1.08, .13, .09, .24, rudolphBrown);
+      addBox(rudolphSledData, 0, .98, -.89, .14, .14, .12, rudolphRed);
+      addBox(rudolphSledData, -.12, .98, -.9, .035, .035, .025, color("#fff4d5"));
+      for (const x of [-.17, .17]) {
+        addBox(rudolphSledData, x, 1.33, -1.15, .055, .38, .055, rudolphDarkBrown);
+        addBox(rudolphSledData, x + Math.sign(x) * .07, 1.38, -1.15, .19, .05, .055, rudolphDarkBrown);
+        addBox(rudolphSledData, x + Math.sign(x) * .13, 1.46, -1.15, .05, .17, .055, rudolphDarkBrown);
+      }
+      for (const x of [-.16, .16]) {
+        for (const z of [-.83, -.32]) {
+          addBox(rudolphSledData, x, .25, z, .1, .4, .11, rudolphDarkBrown);
+          addBox(rudolphSledData, x, .07, z - .04, .13, .08, .2, rudolphDarkBrown);
+        }
+      }
+      const rudolphSledMesh = buildMesh(rudolphSledData);
+
+      const superSledData = [];
+      const superHull = color("#526c7a");
+      const superHullDark = color("#263d4a");
+      const superGlass = color("#4bc4d8");
+      const superAccent = color("#ed9a50");
+      const superMetal = color("#b9c9ce");
+      addTriangle(superSledData, sledTop[0], sledTop[1], sledTop[2], superHull);
+      addTriangle(superSledData, [0, .42, -1.35], [0, .05, .72], [-.62, .24, .65], superHullDark);
+      addTriangle(superSledData, [0, .42, -1.35], [.62, .24, .65], [0, .05, .72], superHullDark);
+      addTriangle(superSledData, [-.62, .24, .65], [0, .05, .72], [.62, .24, .65], superHull);
+      addBox(superSledData, -.52, .04, .35, .1, .1, 1.4, superMetal);
+      addBox(superSledData, .52, .04, .35, .1, .1, 1.4, superMetal);
+      addBox(superSledData, 0, .54, -.28, .76, .52, 1.05, superHullDark);
+      addBox(superSledData, 0, .84, -.36, .52, .17, .7, superGlass);
+      addBox(superSledData, 0, .48, .47, .94, .36, .36, superHull);
+      addBox(superSledData, 0, .7, .52, .68, .06, .16, superAccent);
+      addBox(superSledData, -.47, .5, -.22, .2, .28, .84, superHull);
+      addBox(superSledData, .47, .5, -.22, .2, .28, .84, superHull);
+      addBox(superSledData, -.48, .51, .29, .12, .17, .24, superAccent);
+      addBox(superSledData, .48, .51, .29, .12, .17, .24, superAccent);
+      addBox(superSledData, -.48, .49, .85, .14, .2, .18, superGlass);
+      addBox(superSledData, .48, .49, .85, .14, .2, .18, superGlass);
+      addTriangle(superSledData, [-.39, .32, -.78], [-.77, .25, -.45], [-.43, .32, -.19], superAccent);
+      addTriangle(superSledData, [.39, .32, -.78], [.77, .25, -.45], [.43, .32, -.19], superAccent);
+      addBox(superSledData, 0, .26, -.98, .16, .12, .18, superAccent);
+      const superSledMesh = buildMesh(superSledData);
 
       const worldData = [];
       addQuad(worldData, [-140, -.42, 28], [140, -.42, 28], [140, -.42, -150], [-140, -.42, -150], color("#dcecf2"));
@@ -1704,6 +1831,7 @@
 
       function drawScene(delta) {
         if (!state.width || !state.height) return;
+        updateSuperAbilityDisplay(performance.now());
         const flash = Math.min(.5, state.hitFlash * 1.8);
         gl.clearColor(.72 + flash * .28, .87 + flash * .13, .94 + flash * .06, 1);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -1792,8 +1920,12 @@
         const sledY = -.34 + state.jumpHeight - fallEase * 2.6;
         const sledZ = 5.2 + (state.fallTargetZ - 5.2) * fallEase;
         const sledScale = 1 - fallEase * .82;
-        drawMesh(state.sled === "santa" ? santaSledMesh : sledMesh,
-          modelMatrix(sledX, sledY, sledZ, sledScale, -state.cameraLean * .16));
+        const selectedSledMesh = state.sled === "santa"
+          ? santaSledMesh
+          : state.sled === "rudolph"
+            ? rudolphSledMesh
+            : state.sled === "super" ? superSledMesh : sledMesh;
+        drawMesh(selectedSledMesh, modelMatrix(sledX, sledY, sledZ, sledScale, -state.cameraLean * .16));
         if (state.hitFlash > 0) state.hitFlash = Math.max(0, state.hitFlash - delta);
         if (state.antiLag) gl.flush();
       }
@@ -1837,6 +1969,8 @@
         state.elapsed = 0;
         state.distance = 0;
         state.displayedScore = -1;
+        state.runScoreBonus = 0;
+        state.superAbilityUntil = 0;
         state.spawnTimer = .18 * difficultyLevels[state.difficulty].obstacleInterval;
         state.hitFlash = 0;
         state.fallProgress = 0;
@@ -1852,7 +1986,7 @@
         if (state.mode !== "running" && state.mode !== "falling") return;
         state.mode = "crashed";
         state.hitFlash = .35;
-        const score = Math.floor(state.elapsed);
+        const score = Math.floor(state.elapsed) + state.runScoreBonus;
         state.scoreBank += score;
         try {
           localStorage.setItem("snow-rider-score-bank", String(state.scoreBank));
@@ -1880,6 +2014,38 @@
         state.jumpVelocity = 14 * Math.sqrt(.75);
       }
 
+      function isSuperAbilityActive(now = performance.now()) {
+        return state.sled === "super" && now < state.superAbilityUntil;
+      }
+
+      function updateSuperAbilityDisplay(now = performance.now()) {
+        const active = state.mode === "running" && isSuperAbilityActive(now);
+        forceField.hidden = !active;
+        superAbilityStatus.hidden = state.sled !== "super";
+        if (!superAbilityStatus.hidden) {
+          superAbilityStatus.textContent = active
+            ? `BOOST +10 · FORCE FIELD ${Math.ceil((state.superAbilityUntil - now) / 1000)}s`
+            : now < state.superAbilityReadyAt
+              ? `BOOST READY IN ${Math.ceil((state.superAbilityReadyAt - now) / 1000)}s`
+              : "SUPER SLED · PRESS 1 TO BOOST";
+        }
+        if (active) {
+          forceField.style.left = `${state.width / 2 + state.playerX * Math.min(state.width * .105, 82)}px`;
+          forceField.style.bottom = `${5 + Math.min(12, state.jumpHeight * 4)}%`;
+        }
+      }
+
+      function activateSuperSledAbility() {
+        const now = performance.now();
+        if (state.mode !== "running" || state.sled !== "super" || now < state.superAbilityReadyAt) return;
+        state.runScoreBonus += 10;
+        state.superAbilityUntil = now + 5000;
+        state.superAbilityReadyAt = now + 15000;
+        state.displayedScore = Math.floor(state.elapsed) + state.runScoreBonus;
+        scoreDisplay.textContent = String(state.displayedScore);
+        updateSuperAbilityDisplay(now);
+      }
+
       function update(delta) {
         updateSnowball(delta);
         if (state.mode === "falling") {
@@ -1890,13 +2056,14 @@
           return;
         }
         if (state.mode !== "running") return;
+        const shieldActive = isSuperAbilityActive();
         state.elapsed += delta;
         if (state.jumpHeight > 0 || state.jumpVelocity > 0) {
           state.jumpHeight = Math.max(0, state.jumpHeight + state.jumpVelocity * delta);
           state.jumpVelocity -= 22 * delta;
           if (state.jumpHeight === 0) state.jumpVelocity = 0;
         }
-        const score = Math.floor(state.elapsed);
+        const score = Math.floor(state.elapsed) + state.runScoreBonus;
         if (score !== state.displayedScore) {
           state.displayedScore = score;
           scoreDisplay.textContent = String(score);
@@ -1920,7 +2087,8 @@
         }
 
         const speedTier = Math.floor(state.elapsed / 3);
-        const speed = Math.min(.46, .235 + speedTier * .025) * difficultyLevels[state.difficulty].speed;
+        const speed = Math.min(.46, .235 + speedTier * .025)
+          * difficultyLevels[state.difficulty].speed * (shieldActive ? 1.1 : 1);
         state.distance += speed * delta * 70;
         for (let i = obstacles.length - 1; i >= 0; i -= 1) {
           const obstacle = obstacles[i];
@@ -1929,9 +2097,14 @@
           const clearsRock = obstacle.type === "rock"
             && state.jumpHeight > .72 * getRockMeshScale(obstacle) + .35;
           const clearsSmallRock = obstacle.type === "smallRock" && state.jumpHeight > .35;
-          if (obstacle.z >= .87 && obstacle.z < .87 + speed * delta * 1.5
-            && Math.abs(obstacle.x - state.playerX) < collisionWidth && !clearsRock && !clearsSmallRock
-            && activeSnowball?.target !== obstacle) {
+          const inCollisionPath = obstacle.z >= .87 && obstacle.z < .87 + speed * delta * 1.5
+            && Math.abs(obstacle.x - state.playerX) < collisionWidth
+            && activeSnowball?.target !== obstacle;
+          if (inCollisionPath && !clearsRock && !clearsSmallRock) {
+            if (shieldActive && obstacle.type !== "sinkhole") {
+              obstacles.splice(i, 1);
+              continue;
+            }
             if (obstacle.type === "sinkhole" && ["ultra", "mythic"].includes(state.graphics)) {
               startSinkholeFall(obstacle);
             } else {
@@ -1964,6 +2137,11 @@
         resize();
       });
       window.addEventListener("keydown", (event) => {
+        if (event.key === "1") {
+          event.preventDefault();
+          if (!event.repeat) activateSuperSledAbility();
+          return;
+        }
         if (event.target instanceof HTMLButtonElement) return;
         if (["ArrowLeft", "ArrowRight", "a", "A", "d", "D"].includes(event.key)) {
           event.preventDefault();
@@ -2068,11 +2246,19 @@
         sledBalance.textContent = `SCORE BANK: ${state.scoreBank}`;
         for (const button of sledButtons) {
           const isSanta = button.dataset.sled === "santa";
-          button.disabled = isSanta && !state.santaUnlocked;
+          const isRudolph = button.dataset.sled === "rudolph";
+          const isSuperSled = button.dataset.sled === "super";
+          button.disabled = (isSanta && !state.santaUnlocked)
+            || (isRudolph && !state.rudolphUnlocked)
+            || (isSuperSled && !state.superSledUnlocked);
           button.setAttribute("aria-pressed", String(button.dataset.sled === state.sled));
           button.textContent = isSanta
             ? state.santaUnlocked ? "SANTA SLEIGH" : "SANTA SLEIGH · 15 SCORE"
-            : "CLASSIC";
+            : isRudolph
+              ? state.rudolphUnlocked ? "RUDOLPH SLEIGH" : "RUDOLPH · 100 SCORE"
+              : isSuperSled
+                ? state.superSledUnlocked ? "SUPER SLED" : "SUPER SLED · 150 SCORE"
+                : "CLASSIC";
         }
         santaPurchaseButton.disabled = state.santaUnlocked || state.scoreBank < 15;
         santaPurchaseButton.textContent = state.santaUnlocked
@@ -2080,16 +2266,32 @@
           : state.scoreBank < 15
             ? `EARN ${15 - state.scoreBank} MORE SCORE TO UNLOCK`
             : "UNLOCK SANTA SLEIGH · 15 SCORE";
+        rudolphPurchaseButton.disabled = state.rudolphUnlocked || state.scoreBank < 100;
+        rudolphPurchaseButton.textContent = state.rudolphUnlocked
+          ? "RUDOLPH SLEIGH UNLOCKED"
+          : state.scoreBank < 100
+            ? `EARN ${100 - state.scoreBank} MORE SCORE TO UNLOCK RUDOLPH`
+            : "UNLOCK RUDOLPH SLEIGH · 100 SCORE";
+        superPurchaseButton.disabled = state.superSledUnlocked || state.scoreBank < 150;
+        superPurchaseButton.textContent = state.superSledUnlocked
+          ? "SUPER SLED UNLOCKED"
+          : state.scoreBank < 150
+            ? `EARN ${150 - state.scoreBank} MORE SCORE TO UNLOCK SUPER SLED`
+            : "UNLOCK SUPER SLED · 150 SCORE";
       }
 
       function setSled(sled) {
-        if (sled !== "classic" && !(sled === "santa" && state.santaUnlocked)) return;
+        if (sled !== "classic"
+          && !(sled === "santa" && state.santaUnlocked)
+          && !(sled === "rudolph" && state.rudolphUnlocked)
+          && !(sled === "super" && state.superSledUnlocked)) return;
         state.sled = sled;
         game.dataset.sled = sled;
         try {
           localStorage.setItem("snow-rider-sled", sled);
         } catch (_) {}
         updateSledMenu();
+        updateSuperAbilityDisplay();
       }
 
       function unlockSantaSled() {
@@ -2101,6 +2303,28 @@
           localStorage.setItem("snow-rider-santa-unlocked", "true");
         } catch (_) {}
         setSled("santa");
+      }
+
+      function unlockRudolphSled() {
+        if (state.rudolphUnlocked || state.scoreBank < 100) return;
+        state.scoreBank -= 100;
+        state.rudolphUnlocked = true;
+        try {
+          localStorage.setItem("snow-rider-score-bank", String(state.scoreBank));
+          localStorage.setItem("snow-rider-rudolph-unlocked", "true");
+        } catch (_) {}
+        setSled("rudolph");
+      }
+
+      function unlockSuperSled() {
+        if (state.superSledUnlocked || state.scoreBank < 150) return;
+        state.scoreBank -= 150;
+        state.superSledUnlocked = true;
+        try {
+          localStorage.setItem("snow-rider-score-bank", String(state.scoreBank));
+          localStorage.setItem("snow-rider-super-unlocked", "true");
+        } catch (_) {}
+        setSled("super");
       }
 
       for (const button of graphicsButtons) {
@@ -2122,6 +2346,8 @@
         button.addEventListener("click", () => setSled(button.dataset.sled));
       }
       santaPurchaseButton.addEventListener("click", unlockSantaSled);
+      rudolphPurchaseButton.addEventListener("click", unlockRudolphSled);
+      superPurchaseButton.addEventListener("click", unlockSuperSled);
 
       setGraphics(savedGraphics);
       setDifficulty(savedDifficulty);
