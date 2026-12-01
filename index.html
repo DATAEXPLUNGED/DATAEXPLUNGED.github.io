@@ -591,7 +591,7 @@
             <button class="graphics-button" type="button" data-graphics="ultra" aria-pressed="false">ULTRA</button>
             <button class="graphics-button" type="button" data-graphics="mythic" aria-pressed="false">MYTHIC</button>
           </div>
-          <p class="upscaling-note">Mythic targets a 2160p render height (4K-class detail) at 100% render scale; GPU limits may reduce it.</p>
+          <p class="upscaling-note">Ultra targets 1440p, while Mythic targets 2160p (4K-class detail) at 100% render scale; render-scale and GPU limits may reduce actual resolution.</p>
         </div>
         <div class="graphics-setting difficulty-setting" role="group" aria-labelledby="difficulty-label">
           <span class="graphics-label" id="difficulty-label">Difficulty</span>
@@ -678,7 +678,7 @@
         low: { dpr: .75, snowflakes: 24, roadsideTrees: 8 },
         medium: { dpr: 1, snowflakes: 48, roadsideTrees: 16 },
         high: { dpr: 1.5, snowflakes: 96, roadsideTrees: 24, snowballFromSled: true },
-        ultra: { dpr: 2, snowflakes: 192, roadsideTrees: 24, raySamples: 5, snowballFromSled: true },
+        ultra: { renderHeight: 1440, snowflakes: 192, roadsideTrees: 24, raySamples: 5, snowballFromSled: true },
         super: { dpr: 2, snowflakes: 144, roadsideTrees: 24, raySamples: 1, snowballFromSled: true },
         mythic: { renderHeight: 2160, snowflakes: 360, roadsideTrees: 24, raySamples: 13, snowballFromSled: true },
       };
