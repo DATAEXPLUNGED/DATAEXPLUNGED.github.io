@@ -312,6 +312,12 @@
       gap: 6px;
     }
 
+    .frame-cap-options {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+
     .anti-lag-options {
       display: flex;
       justify-content: center;
@@ -596,10 +602,21 @@
         <div class="graphics-setting difficulty-setting" role="group" aria-labelledby="difficulty-label">
           <span class="graphics-label" id="difficulty-label">Difficulty</span>
           <div class="difficulty-options">
-            <button class="graphics-button" type="button" data-difficulty="low" aria-pressed="false">LOW</button>
+            <button class="graphics-button" type="button" data-difficulty="easy" aria-pressed="false">EASY</button>
             <button class="graphics-button" type="button" data-difficulty="medium" aria-pressed="true">MEDIUM</button>
             <button class="graphics-button" type="button" data-difficulty="hard" aria-pressed="false">HARD</button>
             <button class="graphics-button" type="button" data-difficulty="hell" aria-pressed="false">H#LL</button>
+          </div>
+        </div>
+        <div class="graphics-setting" role="group" aria-labelledby="frame-cap-label">
+          <span class="graphics-label" id="frame-cap-label">Frame Cap</span>
+          <div class="frame-cap-options">
+            <button class="graphics-button" type="button" data-frame-cap="30" aria-pressed="false">30 FPS</button>
+            <button class="graphics-button" type="button" data-frame-cap="60" aria-pressed="true">60 FPS</button>
+            <button class="graphics-button" type="button" data-frame-cap="120" aria-pressed="false">120 FPS</button>
+            <button class="graphics-button" type="button" data-frame-cap="144" aria-pressed="false">144 FPS</button>
+            <button class="graphics-button" type="button" data-frame-cap="240" aria-pressed="false">240 FPS</button>
+            <button class="graphics-button" type="button" data-frame-cap="uncapped" aria-pressed="false">UNCAPPED</button>
           </div>
         </div>
         <div class="graphics-setting" role="group" aria-labelledby="upscaling-label">
@@ -666,6 +683,7 @@
       const gameStatus = document.getElementById("game-status");
       const graphicsButtons = document.querySelectorAll("[data-graphics]");
       const difficultyButtons = document.querySelectorAll("[data-difficulty]");
+      const frameCapButtons = document.querySelectorAll("[data-frame-cap]");
       const upscalingButtons = document.querySelectorAll("[data-upscaling]");
       const antiLagButtons = document.querySelectorAll("[data-anti-lag]");
       const sledButtons = document.querySelectorAll("[data-sled]");
@@ -684,14 +702,16 @@
         mythic: { renderHeight: 2160, snowflakes: 360, roadsideTrees: 24, raySamples: 13, snowballFromSled: true },
       };
       const difficultyLevels = {
-        low: { obstacleInterval: 1.3, speed: .82 },
-        medium: { obstacleInterval: 1, speed: 1 },
-        hard: { obstacleInterval: .82, speed: 1.12 },
-        hell: { obstacleInterval: .64, speed: 1.28 },
+        easy: { obstacleInterval: 1.3, speedMultiplier: 1.5 },
+        medium: { obstacleInterval: 1, speedMultiplier: 2 },
+        hard: { obstacleInterval: .82, speedMultiplier: 2.5 },
+        hell: { obstacleInterval: .5, obstacleCount: 4, speedMultiplier: 3 },
       };
+      const frameCaps = ["30", "60", "120", "144", "240", "uncapped"];
       const upscalingLevels = { potato: .2, "ultra-performance": .45, performance: .6, mixed: .75, quality: .9, off: 1, overdrive: 1.2, "2x-native": 2 };
       let savedGraphics = "medium";
       let savedDifficulty = "medium";
+      let savedFrameCap = "60";
       let savedUpscaling = "mixed";
       let savedAntiLag = "off";
       let savedScoreBank = 0;
@@ -701,9 +721,11 @@
         if (["low", "medium", "high", "ultra", "super", "mythic"].includes(localStorage.getItem("snow-rider-graphics"))) {
           savedGraphics = localStorage.getItem("snow-rider-graphics");
         }
-        if (["low", "medium", "hard", "hell"].includes(localStorage.getItem("snow-rider-difficulty"))) {
-          savedDifficulty = localStorage.getItem("snow-rider-difficulty");
-        }
+        const storedDifficulty = localStorage.getItem("snow-rider-difficulty");
+        if (["easy", "medium", "hard", "hell"].includes(storedDifficulty)) savedDifficulty = storedDifficulty;
+        else if (storedDifficulty === "low") savedDifficulty = "easy";
+        const storedFrameCap = localStorage.getItem("snow-rider-frame-cap");
+        if (frameCaps.includes(storedFrameCap)) savedFrameCap = storedFrameCap;
         if (["potato", "ultra-performance", "performance", "mixed", "quality", "off", "overdrive", "2x-native"].includes(localStorage.getItem("snow-rider-upscaling"))) {
           savedUpscaling = localStorage.getItem("snow-rider-upscaling");
         }
@@ -725,6 +747,7 @@
         dpr: 1,
         graphics: savedGraphics,
         difficulty: savedDifficulty,
+        frameCap: savedFrameCap,
         upscaling: savedUpscaling,
         antiLag: savedAntiLag === "on",
         scoreBank: savedScoreBank,
@@ -1733,15 +1756,19 @@
         requestAnimationFrame(frame);
       }
 
-      function spawnObstacle() {
-        const lane = Math.floor(Math.random() * 7);
-        const x = (lane - 3) * .265 + (Math.random() - .5) * .07;
-        obstacles.push({
-          x,
-          z: .015,
-          type: Math.random() < .6 ? "tree" : "rock",
-          size: 12 + Math.random() * 7,
-        });
+      function spawnObstacles(count = 1) {
+        const lanes = Array.from({ length: 7 }, (_, index) => index);
+        for (let i = 0; i < count && lanes.length > 0; i += 1) {
+          const laneIndex = Math.floor(Math.random() * lanes.length);
+          const lane = lanes.splice(laneIndex, 1)[0];
+          const x = (lane - 3) * .265 + (Math.random() - .5) * .07;
+          obstacles.push({
+            x,
+            z: .015,
+            type: Math.random() < .6 ? "tree" : "rock",
+            size: 12 + Math.random() * 7,
+          });
+        }
       }
 
       function startGame() {
@@ -1819,13 +1846,14 @@
 
         state.spawnTimer -= delta;
         if (state.spawnTimer <= 0) {
-          spawnObstacle();
-          const intervalScale = difficultyLevels[state.difficulty].obstacleInterval;
+          const difficulty = difficultyLevels[state.difficulty];
+          spawnObstacles(difficulty.obstacleCount || 1);
+          const intervalScale = difficulty.obstacleInterval;
           state.spawnTimer = (Math.max(.46, .82 - state.elapsed * .006) + Math.random() * .28) * intervalScale;
         }
 
-        const speedTier = Math.floor(state.elapsed / 3);
-        const speed = Math.min(.46, .235 + speedTier * .025) * difficultyLevels[state.difficulty].speed;
+        const difficulty = difficultyLevels[state.difficulty];
+        const speed = .235 * Math.pow(difficulty.speedMultiplier, Math.floor(state.elapsed));
         state.distance += speed * delta * 70;
         for (let i = obstacles.length - 1; i >= 0; i -= 1) {
           const obstacle = obstacles[i];
@@ -1845,6 +1873,11 @@
 
       function frame(now) {
         frameRequested = false;
+        const frameInterval = state.frameCap === "uncapped" ? 0 : 1000 / Number(state.frameCap);
+        if (frameInterval > 0 && now - state.lastFrame < frameInterval - .5) {
+          scheduleFrame();
+          return;
+        }
         const delta = Math.min(.04, Math.max(0, (now - (state.lastFrame || now)) / 1000));
         state.lastFrame = now;
         update(delta);
@@ -1924,6 +1957,17 @@
         } catch (_) {}
       }
 
+      function setFrameCap(cap) {
+        if (!frameCaps.includes(cap)) return;
+        state.frameCap = cap;
+        for (const button of frameCapButtons) {
+          button.setAttribute("aria-pressed", String(button.dataset.frameCap === cap));
+        }
+        try {
+          localStorage.setItem("snow-rider-frame-cap", cap);
+        } catch (_) {}
+      }
+
       function setUpscaling(level) {
         if (!upscalingLevels[level]) return;
         state.upscaling = level;
@@ -1993,6 +2037,9 @@
       for (const button of difficultyButtons) {
         button.addEventListener("click", () => setDifficulty(button.dataset.difficulty));
       }
+      for (const button of frameCapButtons) {
+        button.addEventListener("click", () => setFrameCap(button.dataset.frameCap));
+      }
       for (const button of upscalingButtons) {
         button.addEventListener("click", () => setUpscaling(button.dataset.upscaling));
       }
@@ -2006,6 +2053,7 @@
 
       setGraphics(savedGraphics);
       setDifficulty(savedDifficulty);
+      setFrameCap(savedFrameCap);
       setUpscaling(savedUpscaling);
       setAntiLag(savedAntiLag === "on");
       setSled(savedSled);
