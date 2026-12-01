@@ -765,6 +765,9 @@
         spawnTimer: 0,
         lastFrame: 0,
         hitFlash: 0,
+        fallProgress: 0,
+        fallTargetX: 0,
+        fallTargetZ: 0,
       };
 
       if (!gl) {
@@ -1059,6 +1062,41 @@
         addTriangle(rockData, rockPoints[face[0]], rockPoints[face[1]], rockPoints[face[2]], i < 3 ? rockSnow : rockTint);
       }
       const rockMesh = buildMesh(rockData);
+
+      const sinkholeData = [];
+      const sinkholeOuter = [];
+      const sinkholeRim = [];
+      const sinkholeInner = [];
+      const sinkholeSegments = 12;
+      for (let i = 0; i < sinkholeSegments; i += 1) {
+        const angle = i * Math.PI * 2 / sinkholeSegments;
+        const outerRadius = .96 + (i % 3) * .045;
+        sinkholeOuter.push([Math.cos(angle) * outerRadius, .055 + (i % 2) * .025, Math.sin(angle) * outerRadius]);
+        sinkholeRim.push([Math.cos(angle) * .72, .035 + (i % 2) * .015, Math.sin(angle) * .72]);
+        sinkholeInner.push([Math.cos(angle) * .46, .012, Math.sin(angle) * .46]);
+      }
+      const sinkholeRocks = [color("#667780"), color("#87979e"), color("#74858d")];
+      const sinkholeWall = color("#39474e");
+      const sinkholeFloor = color("#172127");
+      for (let i = 0; i < sinkholeSegments; i += 1) {
+        const next = (i + 1) % sinkholeSegments;
+        addQuad(sinkholeData, sinkholeOuter[i], sinkholeOuter[next], sinkholeRim[next], sinkholeRim[i], sinkholeRocks[i % sinkholeRocks.length]);
+        addQuad(sinkholeData, sinkholeRim[i], sinkholeRim[next], sinkholeInner[next], sinkholeInner[i], sinkholeWall);
+        addTriangle(sinkholeData, [0, .008, 0], sinkholeInner[next], sinkholeInner[i], sinkholeFloor);
+      }
+      const sinkholeMesh = buildMesh(sinkholeData);
+      const sinkholeScale = 2.1 * 1.15;
+      const sinkholeCollisionWidth = sinkholeScale / 6.2;
+
+      const warningStickData = [];
+      addBox(warningStickData, 0, .48, 0, .07, .96, .07, color("#73533c"));
+      addQuad(
+        warningStickData,
+        [0, .84, .045], [.46, .74, .045], [.46, .52, .045], [0, .62, .045],
+        color("#f2ad45"),
+      );
+      addTriangle(warningStickData, [0, .84, .05], [.18, .8, .05], [0, .72, .05], color("#c9473d"));
+      const warningStickMesh = buildMesh(warningStickData);
 
       const sledData = [];
       const sledTop = [[0, .42, -1.35], [-.62, .24, .65], [.62, .24, .65]];
@@ -1390,7 +1428,7 @@
         const target = activeSnowball.target && obstacles.includes(activeSnowball.target)
           ? projectWorldPoint(
             activeSnowball.target.x * 6.2,
-            activeSnowball.target.type === "tree" ? .8 : activeSnowball.target.type === "smallRock" ? .05 : .25,
+            activeSnowball.target.type === "tree" ? .8 : activeSnowball.target.type === "sinkhole" ? -.25 : activeSnowball.target.type === "smallRock" ? .05 : .25,
             -58 + activeSnowball.target.z * 70,
           )
           : projectWorldPoint(state.playerX * 6.2, -.1, -28);
@@ -1703,6 +1741,10 @@
           const z = -58 + obstacle.z * 70;
           if (obstacle.type === "tree") {
             appendTransformed(treeMesh, obstacle.x * 6.2, -.39, z, 1.02, 0);
+          } else if (obstacle.type === "sinkhole") {
+            const sinkholeX = obstacle.x * 6.2;
+            appendTransformed(sinkholeMesh, sinkholeX, -.39, z, getRockMeshScale(obstacle), 0);
+            appendTransformed(warningStickMesh, sinkholeX + sinkholeScale + .22, -.39, z, .9, 0);
           } else {
             appendTransformed(rockMesh, obstacle.x * 6.2, -.39, z, getRockMeshScale(obstacle), 0);
           }
@@ -1744,8 +1786,14 @@
         gl.drawArrays(gl.POINTS, 0, visibleSnowflakes);
         gl.uniform1f(uniforms.pointMode, 0);
 
+        const fallProgress = state.mode === "falling" ? state.fallProgress : 0;
+        const fallEase = fallProgress * fallProgress * (3 - 2 * fallProgress);
+        const sledX = playerWorldX + (state.fallTargetX * 6.2 - playerWorldX) * fallEase;
+        const sledY = -.34 + state.jumpHeight - fallEase * 2.6;
+        const sledZ = 5.2 + (state.fallTargetZ - 5.2) * fallEase;
+        const sledScale = 1 - fallEase * .82;
         drawMesh(state.sled === "santa" ? santaSledMesh : sledMesh,
-          modelMatrix(playerWorldX, -.34 + state.jumpHeight, 5.2, 1, -state.cameraLean * .16));
+          modelMatrix(sledX, sledY, sledZ, sledScale, -state.cameraLean * .16));
         if (state.hitFlash > 0) state.hitFlash = Math.max(0, state.hitFlash - delta);
         if (state.antiLag) gl.flush();
       }
@@ -1761,19 +1809,19 @@
         const lane = Math.floor(Math.random() * 7);
         const x = (lane - 3) * .265 + (Math.random() - .5) * .07;
         const roll = Math.random();
-        const type = roll < .51 ? "tree" : roll < .85 ? "rock" : "smallRock";
+        const type = roll < .5 ? "tree" : roll < .83 ? "rock" : roll < .98 ? "smallRock" : "sinkhole";
         obstacles.push({
           x,
           z: .015,
           type,
-          size: type === "smallRock" ? 5 + Math.random() * 3 : 12 + Math.random() * 7,
+          size: type === "smallRock" ? 5 + Math.random() * 3 : type === "sinkhole" ? sinkholeScale : 12 + Math.random() * 7,
         });
       }
 
       function getRockMeshScale(obstacle) {
-        return obstacle.type === "smallRock"
-          ? .8 + (obstacle.size - 5) * .08
-          : 1.9 + (obstacle.size - 12) * .045;
+        if (obstacle.type === "sinkhole") return sinkholeScale;
+        if (obstacle.type === "smallRock") return .8 + (obstacle.size - 5) * .08;
+        return 1.9 + (obstacle.size - 12) * .045;
       }
 
       function startGame() {
@@ -1791,6 +1839,7 @@
         state.displayedScore = -1;
         state.spawnTimer = .18 * difficultyLevels[state.difficulty].obstacleInterval;
         state.hitFlash = 0;
+        state.fallProgress = 0;
         state.lastFrame = performance.now();
         keys.clear();
         scoreDisplay.textContent = "0";
@@ -1799,8 +1848,8 @@
         scheduleFrame();
       }
 
-      function crash() {
-        if (state.mode !== "running") return;
+      function crash(message = "You hit an obstacle. The mountain is calling—hop back on your sled and try again.") {
+        if (state.mode !== "running" && state.mode !== "falling") return;
         state.mode = "crashed";
         state.hitFlash = .35;
         const score = Math.floor(state.elapsed);
@@ -1811,12 +1860,19 @@
         updateSledMenu();
         title.textContent = "Crash!";
         badge.textContent = "Run over";
-        description.textContent = "You hit an obstacle. The mountain is calling—hop back on your sled and try again.";
+        description.textContent = message;
         startButton.textContent = "RIDE AGAIN";
         finalScoreValue.textContent = String(score);
         finalScore.style.display = "block";
         overlay.hidden = false;
         startButton.focus({ preventScroll: true });
+      }
+
+      function startSinkholeFall(obstacle) {
+        state.mode = "falling";
+        state.fallProgress = 0;
+        state.fallTargetX = obstacle.x;
+        state.fallTargetZ = -58 + obstacle.z * 70;
       }
 
       function jump() {
@@ -1826,6 +1882,13 @@
 
       function update(delta) {
         updateSnowball(delta);
+        if (state.mode === "falling") {
+          state.fallProgress = Math.min(1, state.fallProgress + delta / 1.15);
+          if (state.fallProgress === 1) {
+            crash("You plunged into the sinkhole! Try again and steer around its warning stake.");
+          }
+          return;
+        }
         if (state.mode !== "running") return;
         state.elapsed += delta;
         if (state.jumpHeight > 0 || state.jumpVelocity > 0) {
@@ -1862,14 +1925,18 @@
         for (let i = obstacles.length - 1; i >= 0; i -= 1) {
           const obstacle = obstacles[i];
           obstacle.z += speed * delta;
-          const collisionWidth = obstacle.type === "tree" ? .13 : obstacle.type === "smallRock" ? .09 : .22;
+          const collisionWidth = obstacle.type === "tree" ? .13 : obstacle.type === "smallRock" ? .09 : obstacle.type === "sinkhole" ? sinkholeCollisionWidth : .22;
           const clearsRock = obstacle.type === "rock"
             && state.jumpHeight > .72 * getRockMeshScale(obstacle) + .35;
           const clearsSmallRock = obstacle.type === "smallRock" && state.jumpHeight > .35;
           if (obstacle.z >= .87 && obstacle.z < .87 + speed * delta * 1.5
             && Math.abs(obstacle.x - state.playerX) < collisionWidth && !clearsRock && !clearsSmallRock
             && activeSnowball?.target !== obstacle) {
-            crash();
+            if (obstacle.type === "sinkhole" && ["ultra", "mythic"].includes(state.graphics)) {
+              startSinkholeFall(obstacle);
+            } else {
+              crash();
+            }
             return;
           }
           if (obstacle.z > 1.2) obstacles.splice(i, 1);
@@ -1887,7 +1954,7 @@
         state.lastFrame = now;
         update(delta);
         drawScene(delta);
-        if (state.mode === "running" || state.hitFlash > 0) scheduleFrame();
+        if (state.mode === "running" || state.mode === "falling" || state.hitFlash > 0) scheduleFrame();
       }
 
       window.addEventListener("resize", resize);
